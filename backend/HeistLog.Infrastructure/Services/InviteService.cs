@@ -42,11 +42,13 @@ public class InviteService : IInviteService
 
         return new PlayerInviteDto(
             invite.Id, invite.GameId, invite.Token,
-            invite.CreatedAt, invite.ExpiresAt, false);
+            invite.CreatedAt, invite.ExpiresAt, invite.UsedByUserId != null);
     }
 
     public async Task<GameDto> ConsumeInviteAsync(string userId, Guid token)
     {
+        await using var tx = await _db.Database.BeginTransactionAsync();
+
         var invite = await _db.PlayerInvites
             .Include(pi => pi.Game)
             .FirstOrDefaultAsync(pi => pi.Token == token);
@@ -80,9 +82,10 @@ public class InviteService : IInviteService
 
         _db.GameParticipants.Add(participant);
         await _db.SaveChangesAsync();
+        await tx.CommitAsync();
 
         return new GameDto(
             invite.Game.Id, invite.Game.Name, invite.Game.Description,
-            invite.Game.CreatedAt, "Player");
+            invite.Game.CreatedAt, participant.Role.ToString());
     }
 }
