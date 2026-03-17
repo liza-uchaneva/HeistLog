@@ -11,7 +11,7 @@ public static class ServiceExtensions
     {
         services.AddScoped<IGameService, GameService>();
         services.AddScoped<IInviteService, InviteService>();
-        // services.AddScoped<IObserverLinkService, ObserverLinkService>(); // added in Task 9
+        services.AddScoped<IObserverLinkService, ObserverLinkService>();
         return services;
     }
 }
