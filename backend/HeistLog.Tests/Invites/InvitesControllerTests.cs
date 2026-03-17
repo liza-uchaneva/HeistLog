@@ -61,6 +61,7 @@ public class InvitesControllerTests : IClassFixture<TestWebApplicationFactory>
         invite!.GameId.Should().Be(gameId);
         invite.Token.Should().NotBeEmpty();
         invite.IsUsed.Should().BeFalse();
+        invite.ExpiresAt.Should().BeNull();
     }
 
     [Fact]
