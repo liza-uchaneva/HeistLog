@@ -65,15 +65,17 @@ public class GamesControllerTests : IClassFixture<TestWebApplicationFactory>
     {
         var client = await _factory.CreateAuthenticatedClientAsync("gmlist@example.com");
 
-        // Create a game
-        await client.PostAsJsonAsync("/api/games",
+        // Create a game and capture its Id
+        var createResponse = await client.PostAsJsonAsync("/api/games",
             new { name = $"ListTest_{Guid.NewGuid()}", description = (string?)null });
+        var created = await createResponse.Content.ReadFromJsonAsync<GameDto>();
+        created.Should().NotBeNull();
 
         var response = await client.GetAsync("/api/games");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var games = await response.Content.ReadFromJsonAsync<List<GameDto>>();
         games.Should().NotBeNull();
-        games!.Should().Contain(g => g.Role == "GM");
+        games!.Should().Contain(g => g.Id == created!.Id && g.Role == "GM");
     }
 }

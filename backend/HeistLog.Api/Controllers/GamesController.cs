@@ -7,6 +7,8 @@ using System.Security.Claims;
 
 namespace HeistLog.Api.Controllers;
 
+public record CreateGameRequest(string Name, string? Description);
+
 [ApiController]
 [Route("api/games")]
 [Authorize]
@@ -35,6 +37,3 @@ public class GamesController : ControllerBase
         return Ok(games);
     }
 }
-
-// Request model — not shared; kept local to this controller
-public record CreateGameRequest(string Name, string? Description);
