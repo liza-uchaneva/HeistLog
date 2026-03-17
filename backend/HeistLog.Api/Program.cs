@@ -1,3 +1,4 @@
+using HeistLog.Infrastructure;
 using HeistLog.Infrastructure.Data;
 using HeistLog.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
@@ -18,6 +19,7 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 .AddDefaultTokenProviders();
 
 builder.Services.AddOAuthProviders(builder.Configuration);
+builder.Services.AddGameServices();
 
 // Cookie — HttpOnly, SameSite=Lax required for OAuth cross-domain redirects
 builder.Services.ConfigureApplicationCookie(options =>
