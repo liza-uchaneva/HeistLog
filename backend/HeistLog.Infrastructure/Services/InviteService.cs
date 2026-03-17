@@ -1,0 +1,88 @@
+// backend/HeistLog.Infrastructure/Services/InviteService.cs
+using HeistLog.Application.DTOs;
+using HeistLog.Application.Interfaces;
+using HeistLog.Infrastructure.Data;
+using HeistLog.Infrastructure.Data.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace HeistLog.Infrastructure.Services;
+
+public class InviteService : IInviteService
+{
+    private readonly AppDbContext _db;
+
+    public InviteService(AppDbContext db)
+    {
+        _db = db;
+    }
+
+    public async Task<PlayerInviteDto> GenerateInviteAsync(
+        string gmUserId, Guid gameId, TimeSpan? expiry = null)
+    {
+        var isGm = await _db.GameParticipants
+            .AnyAsync(gp => gp.UserId == gmUserId
+                         && gp.GameId == gameId
+                         && gp.Role == GameRole.GM);
+
+        if (!isGm)
+            throw new UnauthorizedAccessException("Only the GM can generate invite links.");
+
+        var invite = new PlayerInvite
+        {
+            Id = Guid.NewGuid(),
+            GameId = gameId,
+            CreatedByUserId = gmUserId,
+            Token = Guid.NewGuid(),
+            CreatedAt = DateTimeOffset.UtcNow,
+            ExpiresAt = expiry.HasValue ? DateTimeOffset.UtcNow.Add(expiry.Value) : null,
+        };
+
+        _db.PlayerInvites.Add(invite);
+        await _db.SaveChangesAsync();
+
+        return new PlayerInviteDto(
+            invite.Id, invite.GameId, invite.Token,
+            invite.CreatedAt, invite.ExpiresAt, false);
+    }
+
+    public async Task<GameDto> ConsumeInviteAsync(string userId, Guid token)
+    {
+        var invite = await _db.PlayerInvites
+            .Include(pi => pi.Game)
+            .FirstOrDefaultAsync(pi => pi.Token == token);
+
+        if (invite == null)
+            throw new KeyNotFoundException("Invite not found.");
+
+        if (invite.UsedByUserId != null)
+            throw new InvalidOperationException("This invite has already been used.");
+
+        if (invite.ExpiresAt.HasValue && invite.ExpiresAt.Value < DateTimeOffset.UtcNow)
+            throw new InvalidOperationException("This invite has expired.");
+
+        var alreadyParticipant = await _db.GameParticipants
+            .AnyAsync(gp => gp.UserId == userId && gp.GameId == invite.GameId);
+
+        if (alreadyParticipant)
+            throw new InvalidOperationException("You are already a participant in this game.");
+
+        invite.UsedByUserId = userId;
+        invite.UsedAt = DateTimeOffset.UtcNow;
+
+        var participant = new GameParticipant
+        {
+            Id = Guid.NewGuid(),
+            GameId = invite.GameId,
+            UserId = userId,
+            Role = GameRole.Player,
+            JoinedAt = DateTimeOffset.UtcNow,
+        };
+
+        _db.GameParticipants.Add(participant);
+        await _db.SaveChangesAsync();
+
+        return new GameDto(
+            invite.Game.Id, invite.Game.Name, invite.Game.Description,
+            invite.Game.CreatedAt, "Player");
+    }
+}

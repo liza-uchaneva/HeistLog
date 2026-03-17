@@ -10,8 +10,8 @@ public static class ServiceExtensions
     public static IServiceCollection AddGameServices(this IServiceCollection services)
     {
         services.AddScoped<IGameService, GameService>();
-        // services.AddScoped<IInviteService, InviteService>();       // uncommented in Task 7
-        // services.AddScoped<IObserverLinkService, ObserverLinkService>(); // uncommented in Task 9
+        services.AddScoped<IInviteService, InviteService>();
+        // services.AddScoped<IObserverLinkService, ObserverLinkService>(); // added in Task 9
         return services;
     }
 }
