@@ -118,9 +118,6 @@ namespace HeistLog.Infrastructure.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("CreatedById")
-                        .HasColumnType("text");
-
                     b.Property<string>("CreatedByUserId")
                         .IsRequired()
                         .HasColumnType("text");
@@ -137,22 +134,19 @@ namespace HeistLog.Infrastructure.Data.Migrations
                     b.Property<DateTimeOffset?>("UsedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("UsedById")
-                        .HasColumnType("text");
-
                     b.Property<string>("UsedByUserId")
                         .HasColumnType("text");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CreatedById");
+                    b.HasIndex("CreatedByUserId");
 
                     b.HasIndex("GameId");
 
                     b.HasIndex("Token")
                         .IsUnique();
 
-                    b.HasIndex("UsedById");
+                    b.HasIndex("UsedByUserId");
 
                     b.ToTable("PlayerInvites");
                 });
@@ -405,7 +399,9 @@ namespace HeistLog.Infrastructure.Data.Migrations
                 {
                     b.HasOne("HeistLog.Infrastructure.Identity.ApplicationUser", "CreatedBy")
                         .WithMany()
-                        .HasForeignKey("CreatedById");
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.HasOne("HeistLog.Infrastructure.Data.Entities.Game", "Game")
                         .WithMany("Invites")
@@ -415,7 +411,7 @@ namespace HeistLog.Infrastructure.Data.Migrations
 
                     b.HasOne("HeistLog.Infrastructure.Identity.ApplicationUser", "UsedBy")
                         .WithMany()
-                        .HasForeignKey("UsedById");
+                        .HasForeignKey("UsedByUserId");
 
                     b.Navigation("CreatedBy");
 

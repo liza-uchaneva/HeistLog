@@ -9,10 +9,10 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
 {
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
-    public DbSet<Game> Games { get; set; }
-    public DbSet<GameParticipant> GameParticipants { get; set; }
-    public DbSet<PlayerInvite> PlayerInvites { get; set; }
-    public DbSet<ObserverLink> ObserverLinks { get; set; }
+    public DbSet<Game> Games { get; set; } = null!;
+    public DbSet<GameParticipant> GameParticipants { get; set; } = null!;
+    public DbSet<PlayerInvite> PlayerInvites { get; set; } = null!;
+    public DbSet<ObserverLink> ObserverLinks { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -27,6 +27,19 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
         builder.Entity<PlayerInvite>()
             .HasIndex(pi => pi.Token)
             .IsUnique();
+
+        // Bind navigation properties to explicit FK columns.
+        // Without this, EF would create shadow FK columns (CreatedById, UsedById)
+        // because the property names don't match the default convention ({Nav}Id).
+        builder.Entity<PlayerInvite>()
+            .HasOne(pi => pi.CreatedBy)
+            .WithMany()
+            .HasForeignKey(pi => pi.CreatedByUserId);
+
+        builder.Entity<PlayerInvite>()
+            .HasOne(pi => pi.UsedBy)
+            .WithMany()
+            .HasForeignKey(pi => pi.UsedByUserId);
 
         // Unique index on observer link token
         builder.Entity<ObserverLink>()
