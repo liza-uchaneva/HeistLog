@@ -55,9 +55,11 @@ public class ObserverLinksControllerTests : IClassFixture<TestWebApplicationFact
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var link = await response.Content.ReadFromJsonAsync<ObserverLinkDto>();
         link.Should().NotBeNull();
-        link!.GameId.Should().Be(gameId);
+        link!.Id.Should().NotBeEmpty();
+        link.GameId.Should().Be(gameId);
         link.Token.Should().NotBeEmpty();
         link.IsRevoked.Should().BeFalse();
+        link.CreatedAt.Should().BeCloseTo(DateTimeOffset.UtcNow, TimeSpan.FromSeconds(10));
     }
 
     [Fact]
@@ -67,10 +69,12 @@ public class ObserverLinksControllerTests : IClassFixture<TestWebApplicationFact
 
         // Generate first link
         var firstResp = await gmClient.PostAsync($"/api/games/{gameId}/observer-link", null);
+        firstResp.StatusCode.Should().Be(HttpStatusCode.OK);
         var firstLink = await firstResp.Content.ReadFromJsonAsync<ObserverLinkDto>();
 
         // Generate second link — should replace first
         var secondResp = await gmClient.PostAsync($"/api/games/{gameId}/observer-link", null);
+        secondResp.StatusCode.Should().Be(HttpStatusCode.OK);
         var secondLink = await secondResp.Content.ReadFromJsonAsync<ObserverLinkDto>();
 
         secondLink!.Token.Should().NotBe(firstLink!.Token);
