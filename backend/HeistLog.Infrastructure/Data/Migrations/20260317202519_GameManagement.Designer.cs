@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace HeistLog.Infrastructure.Data.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20260317202049_GameManagement")]
+    [Migration("20260317202519_GameManagement")]
     partial class GameManagement
     {
         /// <inheritdoc />
