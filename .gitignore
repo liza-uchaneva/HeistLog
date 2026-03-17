@@ -1,0 +1,28 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+*.nupkg
+
+# Secrets — never commit real OAuth keys
+# appsettings.Development.json is intentionally tracked (no real secrets in it)
+# Real secrets go in dotnet user-secrets (see Task 10)
+appsettings.*.json
+!appsettings.json
+!appsettings.Development.json
+
+# Node
+node_modules/
+dist/
+.env
+.env.local
+
+# JetBrains / VS Code
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
