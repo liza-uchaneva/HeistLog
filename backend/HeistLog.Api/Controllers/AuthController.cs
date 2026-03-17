@@ -1,5 +1,6 @@
 using HeistLog.Application.DTOs;
 using HeistLog.Infrastructure.Identity;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
@@ -50,9 +51,15 @@ public class AuthController : ControllerBase
             info.LoginProvider, info.ProviderKey, isPersistent: true);
 
         if (result.Succeeded)
-            return Redirect(returnUrl ?? "http://localhost:5173/dashboard");
+            return Redirect(SafeReturnUrl(returnUrl));
 
-        // New user — create account and link provider
+        if (result.IsLockedOut)
+            return Redirect("http://localhost:5173/login?error=account_locked");
+
+        if (result.IsNotAllowed)
+            return Redirect("http://localhost:5173/login?error=account_not_allowed");
+
+        // Not found — new user, create account below
         var email = info.Principal.FindFirstValue(ClaimTypes.Email) ?? string.Empty;
         var displayName = info.Principal.Identity?.Name ?? email;
 
@@ -67,15 +74,21 @@ public class AuthController : ControllerBase
         if (!createResult.Succeeded)
             return Redirect("http://localhost:5173/login?error=user_creation_failed");
 
-        await _userManager.AddLoginAsync(user, info);
-        await _signInManager.SignInAsync(user, isPersistent: true);
+        var addLoginResult = await _userManager.AddLoginAsync(user, info);
+        if (!addLoginResult.Succeeded)
+        {
+            await _userManager.DeleteAsync(user); // clean up orphaned user
+            return Redirect("http://localhost:5173/login?error=user_creation_failed");
+        }
 
-        return Redirect(returnUrl ?? "http://localhost:5173/dashboard");
+        await _signInManager.SignInAsync(user, isPersistent: true);
+        return Redirect(SafeReturnUrl(returnUrl));
     }
 
     /// <summary>
     /// Returns the currently authenticated user. Returns 401 if not logged in.
     /// </summary>
+    [Authorize]
     [HttpGet("me")]
     public async Task<ActionResult<UserDto>> Me()
     {
@@ -102,11 +115,10 @@ public class AuthController : ControllerBase
     /// Initiates linking a second OAuth provider to the currently logged-in account.
     /// User must already be authenticated.
     /// </summary>
+    [Authorize]
     [HttpGet("link/{provider}")]
     public IActionResult LinkProvider(string provider)
     {
-        if (User.Identity?.IsAuthenticated != true) return Unauthorized();
-
         var callbackUrl = Url.Action(nameof(LinkProviderCallback));
         var properties = _signInManager.ConfigureExternalAuthenticationProperties(
             provider, callbackUrl);
@@ -116,11 +128,10 @@ public class AuthController : ControllerBase
     /// <summary>
     /// Callback after linking flow. Adds the new UserLogin row to the existing account.
     /// </summary>
+    [Authorize]
     [HttpGet("link/callback")]
     public async Task<IActionResult> LinkProviderCallback()
     {
-        if (User.Identity?.IsAuthenticated != true) return Unauthorized();
-
         var info = await _signInManager.GetExternalLoginInfoAsync();
         if (info == null)
             return BadRequest(new { error = "oauth_failed" });
@@ -144,5 +155,16 @@ public class AuthController : ControllerBase
             return StatusCode(500, new { error = "link_failed" });
 
         return Redirect("http://localhost:5173/settings?linked=true");
+    }
+
+    private static string SafeReturnUrl(string? returnUrl)
+    {
+        // Only allow redirects to the known frontend origin
+        if (!string.IsNullOrEmpty(returnUrl) &&
+            returnUrl.StartsWith("http://localhost:5173/", StringComparison.OrdinalIgnoreCase))
+        {
+            return returnUrl;
+        }
+        return "http://localhost:5173/dashboard";
     }
 }
