@@ -17,6 +17,8 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 .AddEntityFrameworkStores<AppDbContext>()
 .AddDefaultTokenProviders();
 
+builder.Services.AddOAuthProviders(builder.Configuration);
+
 // Cookie — HttpOnly, SameSite=Lax required for OAuth cross-domain redirects
 builder.Services.ConfigureApplicationCookie(options =>
 {
