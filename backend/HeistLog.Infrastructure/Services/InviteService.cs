@@ -4,6 +4,7 @@ using HeistLog.Application.Interfaces;
 using HeistLog.Infrastructure.Data;
 using HeistLog.Infrastructure.Data.Entities;
 using Microsoft.EntityFrameworkCore;
+using System.Data;
 
 namespace HeistLog.Infrastructure.Services;
 
@@ -27,6 +28,8 @@ public class InviteService : IInviteService
         if (!isGm)
             throw new UnauthorizedAccessException("Only the GM can generate invite links.");
 
+        await using var tx = await _db.Database.BeginTransactionAsync();
+
         var invite = new PlayerInvite
         {
             Id = Guid.NewGuid(),
@@ -39,6 +42,7 @@ public class InviteService : IInviteService
 
         _db.PlayerInvites.Add(invite);
         await _db.SaveChangesAsync();
+        await tx.CommitAsync();
 
         return new PlayerInviteDto(
             invite.Id, invite.GameId, invite.Token,
@@ -47,7 +51,10 @@ public class InviteService : IInviteService
 
     public async Task<GameDto> ConsumeInviteAsync(string userId, Guid token)
     {
-        await using var tx = await _db.Database.BeginTransactionAsync();
+        // Serializable isolation prevents two concurrent requests from both passing the
+        // UsedByUserId == null check — one will succeed; the other gets a serialization error
+        // which EF surfaces as DbUpdateException (Npgsql error code 40001).
+        await using var tx = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
 
         var invite = await _db.PlayerInvites
             .Include(pi => pi.Game)

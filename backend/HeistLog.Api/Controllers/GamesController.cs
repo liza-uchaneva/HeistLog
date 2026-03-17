@@ -3,11 +3,14 @@ using HeistLog.Application.DTOs;
 using HeistLog.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 
 namespace HeistLog.Api.Controllers;
 
-public record CreateGameRequest(string Name, string? Description);
+public record CreateGameRequest(
+    [Required, MaxLength(200)] string Name,
+    [MaxLength(2000)] string? Description);
 
 [ApiController]
 [Route("api/games")]

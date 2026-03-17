@@ -64,6 +64,8 @@ public class ObserverLinksController : ControllerBase
     public async Task<IActionResult> ValidateObserverLink(Guid gameId, [FromQuery] Guid token)
     {
         var isValid = await _observerLinkService.ValidateObserverTokenAsync(token, gameId);
-        return isValid ? Ok() : Forbid();
+        // Use StatusCode(403) rather than Forbid() — Forbid() can trigger an auth challenge
+        // redirect for anonymous callers, while StatusCode returns a flat 403 in all cases.
+        return isValid ? Ok() : StatusCode(403);
     }
 }
