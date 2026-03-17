@@ -38,8 +38,9 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
         builder.UseEnvironment("Development");
     }
 
-    // IAsyncLifetime.DisposeAsync returns Task — implement that interface method directly
-    public async Task DisposeAsync()
+    // IAsyncLifetime.DisposeAsync returns Task — use 'new' to intentionally hide
+    // WebApplicationFactory<T>.DisposeAsync() (which returns ValueTask)
+    public new async Task DisposeAsync()
     {
         await base.DisposeAsync();           // disposes the test host
         await _postgres.DisposeAsync();      // stops and removes the container
