@@ -26,6 +26,8 @@ public class ObserverLinkService : IObserverLinkService
         if (!isGm)
             throw new UnauthorizedAccessException("Only the GM can generate observer links.");
 
+        await using var tx = await _db.Database.BeginTransactionAsync();
+
         // Revoke all existing active links for this game
         var existingLinks = await _db.ObserverLinks
             .Where(ol => ol.GameId == gameId && !ol.IsRevoked)
@@ -48,6 +50,7 @@ public class ObserverLinkService : IObserverLinkService
 
         _db.ObserverLinks.Add(link);
         await _db.SaveChangesAsync();
+        await tx.CommitAsync();
 
         return new ObserverLinkDto(link.Id, link.GameId, link.Token, link.CreatedAt, link.IsRevoked);
     }
