@@ -13,13 +13,16 @@ public class AuthController : ControllerBase
 {
     private readonly SignInManager<ApplicationUser> _signInManager;
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly string _frontendBaseUrl;
 
     public AuthController(
         SignInManager<ApplicationUser> signInManager,
-        UserManager<ApplicationUser> userManager)
+        UserManager<ApplicationUser> userManager,
+        IConfiguration configuration)
     {
         _signInManager = signInManager;
         _userManager = userManager;
+        _frontendBaseUrl = configuration["Frontend:BaseUrl"] ?? "http://localhost:5173";
     }
 
     /// <summary>
@@ -44,7 +47,7 @@ public class AuthController : ControllerBase
     {
         var info = await _signInManager.GetExternalLoginInfoAsync();
         if (info == null)
-            return Redirect("http://localhost:5173/login?error=oauth_failed");
+            return Redirect($"{_frontendBaseUrl}/login?error=oauth_failed");
 
         // Existing user with this provider already linked — sign in
         var result = await _signInManager.ExternalLoginSignInAsync(
@@ -54,13 +57,17 @@ public class AuthController : ControllerBase
             return Redirect(SafeReturnUrl(returnUrl));
 
         if (result.IsLockedOut)
-            return Redirect("http://localhost:5173/login?error=account_locked");
+            return Redirect($"{_frontendBaseUrl}/login?error=account_locked");
 
         if (result.IsNotAllowed)
-            return Redirect("http://localhost:5173/login?error=account_not_allowed");
+            return Redirect($"{_frontendBaseUrl}/login?error=account_not_allowed");
 
         // Not found — new user, create account below
         var email = info.Principal.FindFirstValue(ClaimTypes.Email) ?? string.Empty;
+
+        if (string.IsNullOrEmpty(email))
+            return Redirect($"{_frontendBaseUrl}/login?error=email_required");
+
         var displayName = info.Principal.Identity?.Name ?? email;
 
         var user = new ApplicationUser
@@ -72,13 +79,13 @@ public class AuthController : ControllerBase
 
         var createResult = await _userManager.CreateAsync(user);
         if (!createResult.Succeeded)
-            return Redirect("http://localhost:5173/login?error=user_creation_failed");
+            return Redirect($"{_frontendBaseUrl}/login?error=user_creation_failed");
 
         var addLoginResult = await _userManager.AddLoginAsync(user, info);
         if (!addLoginResult.Succeeded)
         {
             await _userManager.DeleteAsync(user); // clean up orphaned user
-            return Redirect("http://localhost:5173/login?error=user_creation_failed");
+            return Redirect($"{_frontendBaseUrl}/login?error=user_creation_failed");
         }
 
         await _signInManager.SignInAsync(user, isPersistent: true);
@@ -154,17 +161,17 @@ public class AuthController : ControllerBase
         if (!result.Succeeded)
             return StatusCode(500, new { error = "link_failed" });
 
-        return Redirect("http://localhost:5173/settings?linked=true");
+        return Redirect($"{_frontendBaseUrl}/settings?linked=true");
     }
 
-    private static string SafeReturnUrl(string? returnUrl)
+    private string SafeReturnUrl(string? returnUrl)
     {
         // Only allow redirects to the known frontend origin
         if (!string.IsNullOrEmpty(returnUrl) &&
-            returnUrl.StartsWith("http://localhost:5173/", StringComparison.OrdinalIgnoreCase))
+            returnUrl.StartsWith(_frontendBaseUrl + "/", StringComparison.OrdinalIgnoreCase))
         {
             return returnUrl;
         }
-        return "http://localhost:5173/dashboard";
+        return $"{_frontendBaseUrl}/dashboard";
     }
 }

@@ -24,6 +24,10 @@ builder.Services.ConfigureApplicationCookie(options =>
 {
     options.Cookie.HttpOnly = true;
     options.Cookie.SameSite = SameSiteMode.Lax;
+    // Force HTTPS in production; allow HTTP in development
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.None
+        : CookieSecurePolicy.Always;
     // Return 401 JSON instead of a login-page redirect for API consumers
     options.Events.OnRedirectToLogin = ctx =>
     {

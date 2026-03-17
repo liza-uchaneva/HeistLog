@@ -4,18 +4,22 @@ import { api } from '../services/api'
 export function useAuth() {
   const queryClient = useQueryClient()
 
-  const { data: user, isLoading } = useQuery({
+  const { data: user, isLoading, isError } = useQuery({
     queryKey: ['me'],
     queryFn: api.me,
-    retry: false,          // don't retry 401s — user is not logged in
-    staleTime: 5 * 60_000, // treat user data as fresh for 5 minutes
+    retry: false,
+    staleTime: 5 * 60_000,
   })
 
   const logout = async () => {
-    await api.logout()
-    queryClient.clear()
-    window.location.href = '/login'
+    try {
+      await api.logout()
+    } finally {
+      // Always clear local cache and redirect, even if server logout fails
+      queryClient.clear()
+      window.location.href = '/login'
+    }
   }
 
-  return { user, isLoading, logout }
+  return { user, isLoading, isError, logout }
 }
