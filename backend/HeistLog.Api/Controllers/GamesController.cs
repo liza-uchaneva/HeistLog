@@ -39,4 +39,13 @@ public class GamesController : ControllerBase
         var games = await _gameService.GetGamesForUserAsync(userId);
         return Ok(games);
     }
+
+    [HttpGet("{id:guid}")]
+    public async Task<ActionResult<GameDetailDto>> GetGame(Guid id)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+        var game = await _gameService.GetGameAsync(userId, id);
+        if (game == null) return NotFound();
+        return Ok(game);
+    }
 }

@@ -78,4 +78,48 @@ public class GamesControllerTests : IClassFixture<TestWebApplicationFactory>
         games.Should().NotBeNull();
         games!.Should().Contain(g => g.Id == created!.Id && g.Role == "GM");
     }
+
+    [Fact]
+    public async Task GetGame_WhenUnauthenticated_Returns401()
+    {
+        var client = _factory.CreateClient();
+        var response = await client.GetAsync($"/api/games/{Guid.NewGuid()}");
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task GetGame_WhenNotParticipant_Returns404()
+    {
+        var client = await _factory.CreateAuthenticatedClientAsync("notinit-getgame@example.com");
+        // A random game ID this user has no row for
+        var response = await client.GetAsync($"/api/games/{Guid.NewGuid()}");
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task GetGame_WhenGm_ReturnsDetailWithParticipants()
+    {
+        var client = await _factory.CreateAuthenticatedClientAsync("gamedetail-gm@example.com");
+
+        // Create a game first
+        var createResp = await client.PostAsJsonAsync("/api/games",
+            new { name = "Detail Test Game", description = "desc" });
+        createResp.StatusCode.Should().Be(HttpStatusCode.Created);
+        var created = await createResp.Content.ReadFromJsonAsync<GameDto>();
+        created.Should().NotBeNull();
+
+        // Fetch game detail
+        var response = await client.GetAsync($"/api/games/{created!.Id}");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var detail = await response.Content.ReadFromJsonAsync<GameDetailDto>();
+        detail.Should().NotBeNull();
+        detail!.Id.Should().Be(created.Id);
+        detail.Name.Should().Be("Detail Test Game");
+        detail.Description.Should().Be("desc");
+        detail.MyRole.Should().Be("GM");
+        detail.Participants.Should().HaveCount(1);
+        detail.Participants[0].Role.Should().Be("GM");
+        detail.Participants[0].DisplayName.Should().NotBeNullOrEmpty();
+    }
 }
