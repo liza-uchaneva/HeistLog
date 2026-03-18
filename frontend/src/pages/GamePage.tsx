@@ -1,1 +1,193 @@
-export function GamePage() { return <div>Game</div> }
+// frontend/src/pages/GamePage.tsx
+import { useState } from 'react'
+import { useParams, Link } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { useAuth } from '../hooks/useAuth'
+import { api } from '../services/api'
+
+function RoleBadge({ role }: { role: string }) {
+  const isGm = role === 'GM'
+  return (
+    <span
+      className={`text-[10px] px-1.5 py-0.5 rounded-full border ${
+        isGm
+          ? 'bg-[#2a2218] text-[#c8a96e] border-[#3a3020]'
+          : 'bg-[#1a1a24] text-[#8888a0] border-[#2a2a35]'
+      }`}
+    >
+      {role}
+    </span>
+  )
+}
+
+function CopyableToken({ label, token }: { label: string; token: string }) {
+  const [copied, setCopied] = useState(false)
+  const fullUrl = `${window.location.origin}/join/${token}`
+
+  function handleCopy() {
+    navigator.clipboard.writeText(fullUrl).then(() => {
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    })
+  }
+
+  return (
+    <div className="mt-2">
+      <div className="text-[#6b6b7a] text-[10px] mb-1">{label}</div>
+      <div className="flex gap-2 items-center">
+        <input
+          readOnly
+          value={fullUrl}
+          className="flex-1 bg-[#0d0d0f] border border-[#2a2a35] rounded text-[#a0a0b8] text-[10px] px-2 py-1 outline-none"
+        />
+        <button
+          onClick={handleCopy}
+          className="text-[#c8a96e] text-[10px] border border-[#3a3020] bg-[#2a2218] px-2 py-1 rounded hover:bg-[#3a3020] transition-colors"
+        >
+          {copied ? 'Copied!' : 'Copy'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+export function GamePage() {
+  const { id } = useParams<{ id: string }>()
+  const { user, logout } = useAuth()
+  const [inviteToken, setInviteToken] = useState<string | null>(null)
+  const [observerToken, setObserverToken] = useState<string | null>(null)
+  const [gmToolsWorking, setGmToolsWorking] = useState(false)
+
+  const { data: game, isLoading, isError, error } = useQuery({
+    queryKey: ['game', id],
+    queryFn: () => api.getGame(id!),
+    enabled: !!id,
+    retry: false,
+    staleTime: 30_000,
+  })
+
+  // api.ts throws `new Error('404 Not Found')` for 404 responses
+  const isNotFound = isError && error instanceof Error && error.message.startsWith('404')
+
+  async function handleGenerateInvite() {
+    if (!id || gmToolsWorking) return
+    setGmToolsWorking(true)
+    try {
+      const invite = await api.generateInvite(id)
+      setInviteToken(invite.token)
+    } finally {
+      setGmToolsWorking(false)
+    }
+  }
+
+  async function handleGenerateObserverLink() {
+    if (!id || gmToolsWorking) return
+    setGmToolsWorking(true)
+    try {
+      const link = await api.generateObserverLink(id)
+      setObserverToken(link.token)
+    } finally {
+      setGmToolsWorking(false)
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-[#0d0d0f]">
+      {/* Top bar */}
+      <div className="bg-[#13131c] border-b border-[#2a2a35] px-4 py-2.5 flex justify-between items-center">
+        <div className="flex items-center gap-2.5 text-[11px]">
+          <Link to="/dashboard" className="text-[#6b6b7a] hover:text-[#a0a0b8] transition-colors">
+            ← Dashboard
+          </Link>
+          <span className="text-[#2a2a35]">|</span>
+          {game && (
+            <>
+              <span className="text-[#e8e8f0] text-[12px] font-semibold">{game.name}</span>
+              <RoleBadge role={game.myRole} />
+            </>
+          )}
+        </div>
+        <div className="flex items-center gap-3 text-[11px]">
+          <span className="text-[#6b6b7a]">{user?.displayName}</span>
+          <button
+            onClick={logout}
+            className="text-[#c8a96e] hover:text-[#e8c88e] transition-colors cursor-pointer"
+          >
+            Sign out
+          </button>
+        </div>
+      </div>
+
+      {/* Body */}
+      <div className="p-3 max-w-lg mx-auto flex flex-col gap-2.5">
+        {isLoading && (
+          <div className="text-[#6b6b7a] text-xs p-4">Loading...</div>
+        )}
+
+        {isNotFound && (
+          <div className="text-[#6b6b7a] text-xs p-4">Game not found.</div>
+        )}
+
+        {isError && !isNotFound && (
+          <div className="text-[#6b6b7a] text-xs p-4">Something went wrong.</div>
+        )}
+
+        {game && (
+          <>
+            {/* Participants */}
+            <div className="bg-[#1a1a24] border border-[#2a2a35] rounded px-3 py-2.5">
+              <div className="text-[#6b6b7a] text-[10px] tracking-[1px] uppercase mb-1.5">
+                Players
+              </div>
+              {game.participants.map((p) => (
+                <div key={p.userId} className="flex items-center gap-2 py-0.5">
+                  <span className="text-[#e8e8f0] text-[11px]">{p.displayName}</span>
+                  <RoleBadge role={p.role} />
+                </div>
+              ))}
+            </div>
+
+            {/* GM Tools */}
+            {game.myRole === 'GM' && (
+              <div className="bg-[#1a1a24] border border-[#2a2a35] rounded px-3 py-2.5">
+                <div className="text-[#6b6b7a] text-[10px] tracking-[1px] uppercase mb-2">
+                  GM Tools
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    onClick={handleGenerateInvite}
+                    disabled={gmToolsWorking}
+                    className="bg-[#13131c] border border-[#2a2a35] text-[#c8a96e] text-[10px] px-2.5 py-1 rounded disabled:opacity-50 hover:border-[#3a3a4a] transition-colors"
+                  >
+                    ⊕ Invite Player
+                  </button>
+                  <button
+                    onClick={handleGenerateObserverLink}
+                    disabled={gmToolsWorking}
+                    className="bg-[#13131c] border border-[#2a2a35] text-[#8888a0] text-[10px] px-2.5 py-1 rounded disabled:opacity-50 hover:border-[#3a3a4a] transition-colors"
+                  >
+                    ◎ Observer Link
+                  </button>
+                </div>
+                {inviteToken && (
+                  <CopyableToken label="Invite link" token={inviteToken} />
+                )}
+                {observerToken && (
+                  <CopyableToken label="Observer link (replaces previous)" token={observerToken} />
+                )}
+              </div>
+            )}
+
+            {/* Placeholders */}
+            <div className="border border-dashed border-[#2a2a35] rounded px-3 py-2 text-center">
+              <div className="text-[#3a3a4a] text-[10px]">Clocks — coming in Plan 3</div>
+            </div>
+            <div className="border border-dashed border-[#2a2a35] rounded px-3 py-2 text-center">
+              <div className="text-[#3a3a4a] text-[10px]">Gangs — coming in Plan 3</div>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
