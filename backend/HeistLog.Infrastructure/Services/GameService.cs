@@ -80,11 +80,14 @@ public class GameService : IGameService
         if (callerParticipant == null)
             return null;
 
+        if (callerParticipant.Game == null)
+            return null;
+
         // Load all participants with their display names
         var participants = await _db.GameParticipants
             .Include(gp => gp.User)
             .Where(gp => gp.GameId == gameId)
-            .Select(gp => new ParticipantDto(gp.UserId, gp.User.DisplayName, gp.Role.ToString()))
+            .Select(gp => new ParticipantDto(gp.UserId, gp.User.DisplayName ?? string.Empty, gp.Role.ToString()))
             .ToListAsync();
 
         return new GameDetailDto(
