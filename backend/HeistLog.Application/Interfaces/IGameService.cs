@@ -15,4 +15,10 @@ public interface IGameService
 
     /// <summary>Returns true if userId has any participant row for the given game.</summary>
     Task<bool> IsParticipantAsync(string userId, Guid gameId);
+
+    /// <summary>
+    /// Returns game detail with all participants for a caller who is in the game.
+    /// Returns null if the game does not exist or the caller is not a participant.
+    /// </summary>
+    Task<GameDetailDto?> GetGameAsync(string userId, Guid gameId);
 }

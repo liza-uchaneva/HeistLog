@@ -69,4 +69,30 @@ public class GameService : IGameService
         return await _db.GameParticipants
             .AnyAsync(gp => gp.UserId == userId && gp.GameId == gameId);
     }
+
+    public async Task<GameDetailDto?> GetGameAsync(string userId, Guid gameId)
+    {
+        // Check caller is a participant and load their role
+        var callerParticipant = await _db.GameParticipants
+            .Include(gp => gp.Game)
+            .FirstOrDefaultAsync(gp => gp.UserId == userId && gp.GameId == gameId);
+
+        if (callerParticipant == null)
+            return null;
+
+        // Load all participants with their display names
+        var participants = await _db.GameParticipants
+            .Include(gp => gp.User)
+            .Where(gp => gp.GameId == gameId)
+            .Select(gp => new ParticipantDto(gp.UserId, gp.User.DisplayName, gp.Role.ToString()))
+            .ToListAsync();
+
+        return new GameDetailDto(
+            callerParticipant.Game.Id,
+            callerParticipant.Game.Name,
+            callerParticipant.Game.Description,
+            callerParticipant.Game.CreatedAt,
+            callerParticipant.Role.ToString(),
+            participants);
+    }
 }
