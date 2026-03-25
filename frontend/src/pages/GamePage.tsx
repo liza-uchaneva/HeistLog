@@ -4,6 +4,7 @@ import { useParams, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '../hooks/useAuth'
 import { api } from '../services/api'
+import { PlayersPanel } from '../components/PlayersPanel'
 
 function RoleBadge({ role }: { role: string }) {
   const isGm = role === 'GM'
@@ -134,19 +135,6 @@ export function GamePage() {
 
         {game && (
           <>
-            {/* Participants */}
-            <div className="bg-[#1a1a24] border border-[#2a2a35] rounded px-3 py-2.5">
-              <div className="text-[#6b6b7a] text-[10px] tracking-[1px] uppercase mb-1.5">
-                Players
-              </div>
-              {game.participants.map((p) => (
-                <div key={p.userId} className="flex items-center gap-2 py-0.5">
-                  <span className="text-[#e8e8f0] text-[11px]">{p.displayName}</span>
-                  <RoleBadge role={p.role} />
-                </div>
-              ))}
-            </div>
-
             {/* GM Tools */}
             {game.myRole === 'GM' && (
               <div className="bg-[#1a1a24] border border-[#2a2a35] rounded px-3 py-2.5">
@@ -185,6 +173,9 @@ export function GamePage() {
             <div className="border border-dashed border-[#2a2a35] rounded px-3 py-2 text-center">
               <div className="text-[#3a3a4a] text-[10px]">Gangs — coming in Plan 3</div>
             </div>
+
+            {/* Floating players panel */}
+            <PlayersPanel gameId={id!} participants={game.participants} />
           </>
         )}
       </div>
