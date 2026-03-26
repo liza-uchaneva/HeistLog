@@ -43,7 +43,7 @@ export function JoinPage() {
   }, [isLoading, user, token, navigate])
 
   // Show spinner while auth is loading or while consume is in-flight
-  if (isLoading || (!!user && result === null)) {
+  if (isLoading || result === null) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#0d0d0f]">
         <div className="w-full max-w-[280px] flex flex-col items-center gap-3 py-7">
