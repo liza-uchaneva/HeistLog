@@ -173,12 +173,12 @@ export function GamePage() {
             <div className="border border-dashed border-[#2a2a35] rounded px-3 py-2 text-center">
               <div className="text-[#3a3a4a] text-[10px]">Gangs — coming in Plan 3</div>
             </div>
-
-            {/* Floating players panel */}
-            <PlayersPanel gameId={id!} participants={game.participants} />
           </>
         )}
       </div>
+
+      {/* Floating players panel — outside constrained container for correct viewport anchoring */}
+      {game && <PlayersPanel gameId={id!} participants={game.participants} />}
     </div>
   )
 }
