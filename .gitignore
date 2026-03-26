@@ -10,8 +10,8 @@ obj/
 # appsettings.Development.json is intentionally tracked (no real secrets in it)
 # Real secrets go in dotnet user-secrets (see Task 10)
 appsettings.*.json
-!appsettings.json
-!appsettings.Development.json
+appsettings.json
+appsettings.Development.json
 
 # Node
 node_modules/
@@ -26,3 +26,4 @@ dist/
 # OS
 .DS_Store
 Thumbs.db
+.superpowers/

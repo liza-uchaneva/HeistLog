@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication.Google;
 
 namespace HeistLog.Api.Controllers;
 
@@ -29,12 +30,27 @@ public class AuthController : ControllerBase
     /// Initiates OAuth challenge. Redirects the browser to the provider login page.
     /// provider: "google" or "discord"
     /// </summary>
-    [HttpGet("login/{provider}")]
-    public IActionResult Login(string provider, [FromQuery] string? returnUrl = null)
+    [HttpGet("login/google")]
+    public IActionResult GoogleLogin([FromQuery] string? returnUrl = null)
     {
         var callbackUrl = Url.Action(nameof(ExternalLoginCallback), new { returnUrl });
+        var provider = GoogleDefaults.AuthenticationScheme;
+
         var properties = _signInManager.ConfigureExternalAuthenticationProperties(
             provider, callbackUrl);
+
+        return Challenge(properties, provider);
+    }
+
+    [HttpGet("login/discord")]
+    public IActionResult DiscordLogin([FromQuery] string? returnUrl = null)
+    {
+        var callbackUrl = Url.Action(nameof(ExternalLoginCallback), new { returnUrl });
+        var provider = "Discord";
+
+        var properties = _signInManager.ConfigureExternalAuthenticationProperties(
+            provider, callbackUrl);
+
         return Challenge(properties, provider);
     }
 

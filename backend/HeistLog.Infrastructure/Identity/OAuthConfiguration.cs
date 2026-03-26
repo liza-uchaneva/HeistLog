@@ -1,4 +1,5 @@
 using AspNet.Security.OAuth.Discord;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -16,6 +17,7 @@ public static class OAuthConfiguration
                 options.ClientId = configuration["OAuth:Google:ClientId"]!;
                 options.ClientSecret = configuration["OAuth:Google:ClientSecret"]!;
                 options.CallbackPath = "/api/auth/callback/google";
+                options.SignInScheme = IdentityConstants.ExternalScheme;
             })
             .AddDiscord(options =>
             {
