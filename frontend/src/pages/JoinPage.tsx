@@ -1,5 +1,5 @@
 // frontend/src/pages/JoinPage.tsx
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { api } from '../services/api'
@@ -16,11 +16,11 @@ export function JoinPage() {
   const { token } = useParams<{ token: string }>()
   const { user, isLoading } = useAuth()
   const navigate = useNavigate()
-  const hasConsumed = useRef(false)
   const [result, setResult] = useState<ConsumeResult | null>(null)
 
   useEffect(() => {
     if (isLoading) return
+    if (!token) return
 
     if (!user) {
       localStorage.setItem('pendingRedirect', `/join/${token}`)
@@ -28,13 +28,18 @@ export function JoinPage() {
       return
     }
 
-    if (hasConsumed.current) return
-    hasConsumed.current = true
+    let cancelled = false
 
-    api.consumeInvite(token!).then(r => {
+    api.consumeInvite(token).then(r => {
+      if (cancelled) return
       setResult(r)
       if (r.ok) navigate(`/game/${r.game.id}`, { replace: true })
+    }).catch(() => {
+      if (cancelled) return
+      setResult({ ok: false, code: 'unknown' })
     })
+
+    return () => { cancelled = true }
   }, [isLoading, user, token, navigate])
 
   // Show spinner while auth is loading or while consume is in-flight
