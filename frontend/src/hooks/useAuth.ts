@@ -17,6 +17,7 @@ export function useAuth() {
     } finally {
       // Always clear local cache and redirect, even if server logout fails
       queryClient.clear()
+      localStorage.removeItem('pendingRedirect')
       window.location.href = '/login'
     }
   }
