@@ -46,6 +46,10 @@ export interface ObserverLinkDto {
   createdAt: string
 }
 
+export type ConsumeResult =
+  | { ok: true; game: GameDto }
+  | { ok: false; code: 'invalid' | 'used_or_expired' | 'already_participant' | 'unknown' }
+
 async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await fetch(url, {
     credentials: 'include', // send session cookie on every request
@@ -77,4 +81,29 @@ export const api = {
     fetchJson<PlayerInviteDto>(`/api/games/${gameId}/invites`, { method: 'POST', body: '{}' }),
   generateObserverLink: (gameId: string) =>
     fetchJson<ObserverLinkDto>(`/api/games/${gameId}/observer-links`, { method: 'POST', body: '{}' }),
+
+  // Invites
+  consumeInvite: async (token: string): Promise<ConsumeResult> => {
+    const res = await fetch('/api/invites/consume', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token }),
+    })
+    if (res.ok) {
+      const game: GameDto = await res.json()
+      return { ok: true, game }
+    }
+    let errorCode = 'unknown'
+    try {
+      const body = await res.json()
+      errorCode = body?.error ?? 'unknown'
+    } catch { /* ignore parse failure */ }
+    if (res.status === 404) return { ok: false, code: 'invalid' }
+    if (errorCode === 'invite_already_used' || errorCode === 'invite_expired')
+      return { ok: false, code: 'used_or_expired' }
+    if (errorCode === 'already_participant')
+      return { ok: false, code: 'already_participant' }
+    return { ok: false, code: 'unknown' }
+  },
 }
