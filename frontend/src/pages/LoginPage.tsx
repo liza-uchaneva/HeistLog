@@ -17,7 +17,7 @@ export function LoginPage() {
   const errorMessage = errorCode
     ? (ERROR_MESSAGES[errorCode] ?? "Sign-in failed. Please try again.")
     : null;
-  const isJoining = searchParams.get('joining') === 'true'
+  const isJoining = searchParams.get("joining") === "true";
 
   useEffect(() => {
     if (!isLoading && user) {
@@ -51,11 +51,13 @@ export function LoginPage() {
         <div className="w-full border-t border-[#2a2a35] my-1" />
 
         {/* Prompt */}
-        <div className="text-[#a0a0b8] text-xs text-center leading-relaxed">
-          Sign in to manage your games,
-          <br />
-          track clocks, and run heists.
-        </div>
+        {!isJoining && (
+          <div className="text-[#a0a0b8] text-xs text-center leading-relaxed">
+            Sign in to manage your games,
+            <br />
+            track clocks, and run heists.
+          </div>
+        )}
 
         {/* Divider */}
         <div className="w-full border-t border-[#2a2a35] my-0.5" />
