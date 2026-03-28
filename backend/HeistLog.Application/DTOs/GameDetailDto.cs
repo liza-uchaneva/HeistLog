@@ -6,4 +6,5 @@ public record GameDetailDto(
     string? Description,
     DateTimeOffset CreatedAt,
     string MyRole,
-    IReadOnlyList<ParticipantDto> Participants);
+    IReadOnlyList<ParticipantDto> Participants,
+    IReadOnlyList<ClockDto> Clocks);
