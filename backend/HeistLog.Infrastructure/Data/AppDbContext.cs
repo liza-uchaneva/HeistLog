@@ -13,7 +13,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<GameParticipant> GameParticipants { get; set; } = null!;
     public DbSet<PlayerInvite> PlayerInvites { get; set; } = null!;
     public DbSet<ObserverLink> ObserverLinks { get; set; } = null!;
-    public DbSet<Clock> Clocks { get; set; }
+    public DbSet<Clock> Clocks { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
