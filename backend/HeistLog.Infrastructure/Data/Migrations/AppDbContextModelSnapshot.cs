@@ -22,6 +22,38 @@ namespace HeistLog.Infrastructure.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.Clock", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("CurrentValue")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("GameId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsVisibleToPlayers")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("SegmentCount")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GameId");
+
+                    b.ToTable("Clocks");
+                });
+
             modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.Game", b =>
                 {
                     b.Property<Guid>("Id")
@@ -354,6 +386,17 @@ namespace HeistLog.Infrastructure.Data.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.Clock", b =>
+                {
+                    b.HasOne("HeistLog.Infrastructure.Data.Entities.Game", "Game")
+                        .WithMany("Clocks")
+                        .HasForeignKey("GameId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Game");
+                });
+
             modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.Game", b =>
                 {
                     b.HasOne("HeistLog.Infrastructure.Identity.ApplicationUser", "CreatedBy")
@@ -473,6 +516,8 @@ namespace HeistLog.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.Game", b =>
                 {
+                    b.Navigation("Clocks");
+
                     b.Navigation("Invites");
 
                     b.Navigation("ObserverLinks");

@@ -13,6 +13,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<GameParticipant> GameParticipants { get; set; } = null!;
     public DbSet<PlayerInvite> PlayerInvites { get; set; } = null!;
     public DbSet<ObserverLink> ObserverLinks { get; set; } = null!;
+    public DbSet<Clock> Clocks { get; set; }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -45,5 +46,13 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
         builder.Entity<ObserverLink>()
             .HasIndex(ol => ol.Token)
             .IsUnique();
+
+        builder.Entity<Clock>(entity =>
+        {
+            entity.HasOne(c => c.Game)
+                .WithMany(g => g.Clocks)
+                .HasForeignKey(c => c.GameId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
     }
 }
