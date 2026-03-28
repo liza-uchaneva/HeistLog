@@ -10,10 +10,10 @@ export default defineConfig({
         target: 'http://localhost:5000',
         changeOrigin: true,
       },
-      '/hub': {
+      '/hubs': {
         target: 'http://localhost:5000',
         changeOrigin: true,
-        ws: true, // proxy WebSocket connections for SignalR
+        ws: true,
       },
     },
   },

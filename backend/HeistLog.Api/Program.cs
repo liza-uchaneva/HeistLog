@@ -1,3 +1,4 @@
+using HeistLog.Api.Hubs;
 using HeistLog.Infrastructure;
 using HeistLog.Infrastructure.Data;
 using HeistLog.Infrastructure.Identity;
@@ -51,7 +52,7 @@ builder.Services.AddCors(options =>
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
-
+builder.Services.AddSignalR();
 
 var app = builder.Build();
 
@@ -72,6 +73,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.MapHub<GameHub>("/hubs/game");
 app.MapControllers();
 
 app.Run();
