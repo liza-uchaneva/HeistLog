@@ -1,8 +1,10 @@
 // backend/HeistLog.Api/Controllers/ClocksController.cs
+using HeistLog.Api.Hubs;
 using HeistLog.Application.DTOs;
 using HeistLog.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using System.Security.Claims;
 
 namespace HeistLog.Api.Controllers;
@@ -13,11 +15,14 @@ public record UpdateClockRequest(string Name, int SegmentCount, int CurrentValue
 [ApiController]
 [Route("api/games/{gameId:guid}/clocks")]
 [Authorize]
-public class ClocksController(IClockService clockService) : ControllerBase
+public class ClocksController(IClockService clockService, IHubContext<GameHub> hub) : ControllerBase
 {
     private static readonly HashSet<int> ValidSegmentCounts = [4, 6, 8, 10, 12];
 
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+
+    private static string GmGroup(Guid gameId) => $"game:{gameId}:gm";
+    private static string PlayersGroup(Guid gameId) => $"game:{gameId}:players";
 
     [HttpPost]
     public async Task<IActionResult> Create(Guid gameId, [FromBody] CreateClockRequest request)
@@ -34,6 +39,11 @@ public class ClocksController(IClockService clockService) : ControllerBase
             var dto = await clockService.CreateClockAsync(
                 gameId, UserId, request.Name, request.SegmentCount,
                 request.CurrentValue, request.IsVisibleToPlayers);
+
+            await hub.Clients.Group(GmGroup(gameId)).SendAsync("ClockAdded", dto);
+            if (dto.IsVisibleToPlayers)
+                await hub.Clients.Group(PlayersGroup(gameId)).SendAsync("ClockAdded", dto);
+
             return CreatedAtAction(nameof(Create), new { gameId }, dto);
         }
         catch (UnauthorizedAccessException) { return Forbid(); }
@@ -54,7 +64,18 @@ public class ClocksController(IClockService clockService) : ControllerBase
             var result = await clockService.UpdateClockAsync(
                 gameId, clockId, UserId, request.Name, request.SegmentCount,
                 request.CurrentValue, request.IsVisibleToPlayers);
-            return Ok(result.Updated);
+
+            var dto = result.Updated;
+            await hub.Clients.Group(GmGroup(gameId)).SendAsync("ClockUpdated", dto);
+
+            if (dto.IsVisibleToPlayers && result.WasVisibleToPlayers)
+                await hub.Clients.Group(PlayersGroup(gameId)).SendAsync("ClockUpdated", dto);
+            else if (dto.IsVisibleToPlayers && !result.WasVisibleToPlayers)
+                await hub.Clients.Group(PlayersGroup(gameId)).SendAsync("ClockAdded", dto);
+            else if (!dto.IsVisibleToPlayers)
+                await hub.Clients.Group(PlayersGroup(gameId)).SendAsync("ClockRemoved", clockId);
+
+            return Ok(dto);
         }
         catch (UnauthorizedAccessException) { return Forbid(); }
         catch (KeyNotFoundException) { return NotFound(); }
@@ -66,6 +87,10 @@ public class ClocksController(IClockService clockService) : ControllerBase
         try
         {
             await clockService.DeleteClockAsync(gameId, clockId, UserId);
+
+            await hub.Clients.Group(GmGroup(gameId)).SendAsync("ClockRemoved", clockId);
+            await hub.Clients.Group(PlayersGroup(gameId)).SendAsync("ClockRemoved", clockId);
+
             return NoContent();
         }
         catch (UnauthorizedAccessException) { return Forbid(); }
@@ -78,6 +103,11 @@ public class ClocksController(IClockService clockService) : ControllerBase
         try
         {
             var dto = await clockService.IncrementAsync(gameId, clockId, UserId);
+
+            await hub.Clients.Group(GmGroup(gameId)).SendAsync("ClockUpdated", dto);
+            if (dto.IsVisibleToPlayers)
+                await hub.Clients.Group(PlayersGroup(gameId)).SendAsync("ClockUpdated", dto);
+
             return Ok(dto);
         }
         catch (UnauthorizedAccessException) { return Forbid(); }
@@ -90,6 +120,11 @@ public class ClocksController(IClockService clockService) : ControllerBase
         try
         {
             var dto = await clockService.DecrementAsync(gameId, clockId, UserId);
+
+            await hub.Clients.Group(GmGroup(gameId)).SendAsync("ClockUpdated", dto);
+            if (dto.IsVisibleToPlayers)
+                await hub.Clients.Group(PlayersGroup(gameId)).SendAsync("ClockUpdated", dto);
+
             return Ok(dto);
         }
         catch (UnauthorizedAccessException) { return Forbid(); }
