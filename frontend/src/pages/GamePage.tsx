@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '../hooks/useAuth'
 import { api } from '../services/api'
 import { PlayersPanel } from '../components/PlayersPanel'
+import { ClockList } from '../components/ClockList'
 
 function RoleBadge({ role }: { role: string }) {
   const isGm = role === 'GM'
@@ -166,10 +167,12 @@ export function GamePage() {
               </div>
             )}
 
-            {/* Placeholders */}
-            <div className="border border-dashed border-[#2a2a35] rounded px-3 py-2 text-center">
-              <div className="text-[#3a3a4a] text-[10px]">Clocks — coming in Plan 3</div>
-            </div>
+            {/* Clocks */}
+            <ClockList
+              gameId={id!}
+              clocks={game.clocks}
+              isGm={game.myRole === 'GM'}
+            />
             <div className="border border-dashed border-[#2a2a35] rounded px-3 py-2 text-center">
               <div className="text-[#3a3a4a] text-[10px]">Gangs — coming in Plan 3</div>
             </div>
