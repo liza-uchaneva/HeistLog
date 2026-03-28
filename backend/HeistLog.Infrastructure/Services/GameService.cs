@@ -90,12 +90,22 @@ public class GameService : IGameService
             .Select(gp => new ParticipantDto(gp.UserId, gp.User.DisplayName ?? string.Empty, gp.Role.ToString()))
             .ToListAsync();
 
+        var isGm = callerParticipant.Role == GameRole.GM;
+        var clocks = await _db.Clocks
+            .Where(c => c.GameId == gameId && (isGm || c.IsVisibleToPlayers))
+            .OrderBy(c => c.CreatedAt)
+            .Select(c => new ClockDto(
+                c.Id, c.GameId, c.Name, c.SegmentCount, c.CurrentValue,
+                c.IsVisibleToPlayers, c.CreatedAt))
+            .ToListAsync();
+
         return new GameDetailDto(
             callerParticipant.Game.Id,
             callerParticipant.Game.Name,
             callerParticipant.Game.Description,
             callerParticipant.Game.CreatedAt,
             callerParticipant.Role.ToString(),
-            participants);
+            participants,
+            clocks);
     }
 }
