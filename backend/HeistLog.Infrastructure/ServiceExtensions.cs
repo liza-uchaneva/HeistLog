@@ -12,6 +12,7 @@ public static class ServiceExtensions
         services.AddScoped<IGameService, GameService>();
         services.AddScoped<IInviteService, InviteService>();
         services.AddScoped<IObserverLinkService, ObserverLinkService>();
+        services.AddScoped<IClockService, ClockService>();
         return services;
     }
 }
