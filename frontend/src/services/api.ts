@@ -28,6 +28,7 @@ export interface GameDetailDto {
   createdAt: string
   myRole: string // "GM" | "Player"
   participants: ParticipantDto[]
+  clocks: ClockDto[]
 }
 
 export interface PlayerInviteDto {
@@ -43,6 +44,16 @@ export interface ObserverLinkDto {
   id: string
   gameId: string
   token: string
+  createdAt: string
+}
+
+export interface ClockDto {
+  id: string
+  gameId: string
+  name: string
+  segmentCount: number
+  currentValue: number
+  isVisibleToPlayers: boolean
   createdAt: string
 }
 
@@ -106,4 +117,36 @@ export const api = {
       return { ok: false, code: 'already_participant' }
     return { ok: false, code: 'unknown' }
   },
+
+  // Clocks
+  createClock: (gameId: string, body: {
+    name: string
+    segmentCount: number
+    currentValue: number
+    isVisibleToPlayers: boolean
+  }) => fetchJson<ClockDto>(`/api/games/${gameId}/clocks`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }),
+
+  updateClock: (gameId: string, clockId: string, body: {
+    name: string
+    segmentCount: number
+    currentValue: number
+    isVisibleToPlayers: boolean
+  }) => fetchJson<ClockDto>(`/api/games/${gameId}/clocks/${clockId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }),
+
+  deleteClock: (gameId: string, clockId: string) =>
+    fetchJson<void>(`/api/games/${gameId}/clocks/${clockId}`, { method: 'DELETE' }),
+
+  incrementClock: (gameId: string, clockId: string) =>
+    fetchJson<ClockDto>(`/api/games/${gameId}/clocks/${clockId}/increment`, { method: 'PATCH' }),
+
+  decrementClock: (gameId: string, clockId: string) =>
+    fetchJson<ClockDto>(`/api/games/${gameId}/clocks/${clockId}/decrement`, { method: 'PATCH' }),
 }
