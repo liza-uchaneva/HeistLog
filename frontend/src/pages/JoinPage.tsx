@@ -34,6 +34,7 @@ export function JoinPage() {
       if (cancelled) return
       setResult(r)
       if (r.ok) navigate(`/game/${r.game.id}`, { replace: true })
+      else if (r.code === 'already_participant') navigate('/dashboard', { replace: true })
     }).catch(() => {
       if (cancelled) return
       setResult({ ok: false, code: 'unknown' })

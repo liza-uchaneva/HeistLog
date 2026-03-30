@@ -58,7 +58,12 @@ export function LoginPage() {
             track clocks, and run heists.
           </div>
         )}
-
+        {/* Joining note */}
+        {isJoining && (
+          <div className="w-full text-center text-[11px] text-[#a0a0b8]">
+            Before you join, you need to authorize.
+          </div>
+        )}
         {/* Divider */}
         <div className="w-full border-t border-[#2a2a35] my-0.5" />
 
@@ -66,13 +71,6 @@ export function LoginPage() {
         {errorMessage && (
           <div className="w-full text-center text-[11px] text-red-400 bg-red-950/30 border border-red-900/40 rounded px-3 py-2">
             {errorMessage}
-          </div>
-        )}
-
-        {/* Joining note */}
-        {isJoining && (
-          <div className="w-full text-center text-[11px] text-[#a0a0b8]">
-            Before you join, you need to authorize.
           </div>
         )}
 
