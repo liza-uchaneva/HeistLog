@@ -53,7 +53,7 @@ export function ClockWidget({
               key={i}
               d={segmentPath(startDeg, endDeg)}
               fill={filled ? '#c8a96e' : '#1a1a24'}
-              stroke="#0d0d0f"
+              stroke="#2a2a35"
               strokeWidth="1"
             />
           )
