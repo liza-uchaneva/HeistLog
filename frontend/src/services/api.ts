@@ -86,6 +86,8 @@ export const api = {
       body: JSON.stringify({ name, description: null }),
     }),
   getGame: (id: string) => fetchJson<GameDetailDto>(`/api/games/${id}`),
+  getGameAsObserver: (gameId: string, token: string) =>
+    fetchJson<GameDetailDto>(`/api/games/${gameId}/observe?token=${token}`),
 
   // GM tools
   generateInvite: (gameId: string) =>
