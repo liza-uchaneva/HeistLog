@@ -1,24 +1,21 @@
+// backend/HeistLog.Api/Hubs/GameHub.cs
+using HeistLog.Application.Interfaces;
 using HeistLog.Infrastructure.Data;
 using HeistLog.Infrastructure.Data.Entities;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 
 namespace HeistLog.Api.Hubs;
 
-[Authorize]
-public class GameHub(AppDbContext db) : Hub
+// [Authorize] removed — hub now accepts anonymous connections.
+// JoinGame guards against null UserIdentifier; JoinGameAsObserver validates the token.
+public class GameHub(AppDbContext db, IObserverLinkService observerLinkService) : Hub
 {
-    /// <summary>
-    /// Called by the client after connecting.
-    /// Adds the caller to the appropriate SignalR group for the game:
-    ///   game:{gameId}:gm     — GM only
-    ///   game:{gameId}:players — Players
-    /// Non-participants are silently ignored (no group joined).
-    /// </summary>
     public async Task JoinGame(Guid gameId)
     {
-        var userId = Context.UserIdentifier!;
+        var userId = Context.UserIdentifier;
+        if (userId == null) return; // anonymous connection — silently ignore
+
         var participant = await db.GameParticipants
             .FirstOrDefaultAsync(p => p.GameId == gameId && p.UserId == userId);
 
@@ -29,5 +26,13 @@ public class GameHub(AppDbContext db) : Hub
             : $"game:{gameId}:players";
 
         await Groups.AddToGroupAsync(Context.ConnectionId, group);
+    }
+
+    public async Task JoinGameAsObserver(Guid gameId, Guid token)
+    {
+        var isValid = await observerLinkService.ValidateObserverTokenAsync(token, gameId);
+        if (!isValid) return; // silently ignore invalid tokens
+
+        await Groups.AddToGroupAsync(Context.ConnectionId, $"game:{gameId}:observers");
     }
 }
