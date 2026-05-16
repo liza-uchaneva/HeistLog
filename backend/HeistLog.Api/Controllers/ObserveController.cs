@@ -2,7 +2,6 @@
 using HeistLog.Application.DTOs;
 using HeistLog.Application.Interfaces;
 using HeistLog.Infrastructure.Data;
-using HeistLog.Infrastructure.Data.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
