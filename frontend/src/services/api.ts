@@ -87,7 +87,7 @@ export const api = {
     }),
   getGame: (id: string) => fetchJson<GameDetailDto>(`/api/games/${id}`),
   getGameAsObserver: (gameId: string, token: string) =>
-    fetchJson<GameDetailDto>(`/api/games/${gameId}/observe?token=${token}`),
+    fetchJson<GameDetailDto>(`/api/games/${gameId}/observe?token=${encodeURIComponent(token)}`),
 
   // GM tools
   generateInvite: (gameId: string) =>

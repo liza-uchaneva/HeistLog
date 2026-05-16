@@ -10,8 +10,8 @@ interface SignalRHandlers {
 }
 
 interface UseSignalROptions {
-  joinMethod?: string   // default: 'JoinGame'
-  joinArgs?: unknown[]  // default: [gameId]
+  joinMethod?: string  // default: 'JoinGame'
+  joinArgs?: any[]     // default: [gameId]
 }
 
 export function useSignalR(
