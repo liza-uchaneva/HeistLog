@@ -23,6 +23,7 @@ public class ClocksController(IClockService clockService, IHubContext<GameHub> h
 
     private static string GmGroup(Guid gameId) => $"game:{gameId}:gm";
     private static string PlayersGroup(Guid gameId) => $"game:{gameId}:players";
+    private static string ObserversGroup(Guid gameId) => $"game:{gameId}:observers";
 
     [HttpPost]
     public async Task<IActionResult> Create(Guid gameId, [FromBody] CreateClockRequest request)
@@ -42,7 +43,10 @@ public class ClocksController(IClockService clockService, IHubContext<GameHub> h
 
             await hub.Clients.Group(GmGroup(gameId)).SendAsync("ClockAdded", dto);
             if (dto.IsVisibleToPlayers)
+            {
                 await hub.Clients.Group(PlayersGroup(gameId)).SendAsync("ClockAdded", dto);
+                await hub.Clients.Group(ObserversGroup(gameId)).SendAsync("ClockAdded", dto);
+            }
 
             return CreatedAtAction(nameof(Create), new { gameId }, dto);
         }
@@ -69,11 +73,20 @@ public class ClocksController(IClockService clockService, IHubContext<GameHub> h
             await hub.Clients.Group(GmGroup(gameId)).SendAsync("ClockUpdated", dto);
 
             if (dto.IsVisibleToPlayers && result.WasVisibleToPlayers)
+            {
                 await hub.Clients.Group(PlayersGroup(gameId)).SendAsync("ClockUpdated", dto);
+                await hub.Clients.Group(ObserversGroup(gameId)).SendAsync("ClockUpdated", dto);
+            }
             else if (dto.IsVisibleToPlayers && !result.WasVisibleToPlayers)
+            {
                 await hub.Clients.Group(PlayersGroup(gameId)).SendAsync("ClockAdded", dto);
+                await hub.Clients.Group(ObserversGroup(gameId)).SendAsync("ClockAdded", dto);
+            }
             else if (!dto.IsVisibleToPlayers)
+            {
                 await hub.Clients.Group(PlayersGroup(gameId)).SendAsync("ClockRemoved", clockId);
+                await hub.Clients.Group(ObserversGroup(gameId)).SendAsync("ClockRemoved", clockId);
+            }
 
             return Ok(dto);
         }
@@ -90,6 +103,7 @@ public class ClocksController(IClockService clockService, IHubContext<GameHub> h
 
             await hub.Clients.Group(GmGroup(gameId)).SendAsync("ClockRemoved", clockId);
             await hub.Clients.Group(PlayersGroup(gameId)).SendAsync("ClockRemoved", clockId);
+            await hub.Clients.Group(ObserversGroup(gameId)).SendAsync("ClockRemoved", clockId);
 
             return NoContent();
         }
@@ -106,7 +120,10 @@ public class ClocksController(IClockService clockService, IHubContext<GameHub> h
 
             await hub.Clients.Group(GmGroup(gameId)).SendAsync("ClockUpdated", dto);
             if (dto.IsVisibleToPlayers)
+            {
                 await hub.Clients.Group(PlayersGroup(gameId)).SendAsync("ClockUpdated", dto);
+                await hub.Clients.Group(ObserversGroup(gameId)).SendAsync("ClockUpdated", dto);
+            }
 
             return Ok(dto);
         }
@@ -123,7 +140,10 @@ public class ClocksController(IClockService clockService, IHubContext<GameHub> h
 
             await hub.Clients.Group(GmGroup(gameId)).SendAsync("ClockUpdated", dto);
             if (dto.IsVisibleToPlayers)
+            {
                 await hub.Clients.Group(PlayersGroup(gameId)).SendAsync("ClockUpdated", dto);
+                await hub.Clients.Group(ObserversGroup(gameId)).SendAsync("ClockUpdated", dto);
+            }
 
             return Ok(dto);
         }
