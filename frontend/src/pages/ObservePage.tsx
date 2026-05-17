@@ -10,14 +10,15 @@ import { useSignalR } from '../hooks/useSignalR'
 export function ObservePage() {
   const { id } = useParams<{ id: string }>()
   const [searchParams] = useSearchParams()
-  const token = searchParams.get('token') ?? ''
+  const rawToken = searchParams.get('token')
+  const token = rawToken ?? ''
   const queryClient = useQueryClient()
   const gameQueryKey = ['game-observe', id, token]
 
   const { data: game, isLoading, isError, error } = useQuery({
     queryKey: gameQueryKey,
     queryFn: () => api.getGameAsObserver(id!, token),
-    enabled: !!id,
+    enabled: !!id && rawToken !== null,
     retry: false,
     staleTime: 30_000,
   })
@@ -67,6 +68,12 @@ export function ObservePage() {
 
       {/* Body */}
       <div className="p-3 max-w-lg mx-auto flex flex-col gap-2.5">
+        {!isLoading && rawToken === null && (
+          <div className="text-[#6b6b7a] text-xs p-4">
+            This link is invalid or has been revoked.
+          </div>
+        )}
+
         {isLoading && (
           <div className="text-[#6b6b7a] text-xs p-4">Loading...</div>
         )}

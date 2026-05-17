@@ -1,9 +1,11 @@
 // frontend/src/pages/GamePage.tsx
 import { useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../hooks/useAuth'
+import { useSignalR } from '../hooks/useSignalR'
 import { api } from '../services/api'
+import type { GameDetailDto } from '../services/api'
 import { PlayersPanel } from '../components/PlayersPanel'
 import { ClockList } from '../components/ClockList'
 
@@ -60,12 +62,34 @@ export function GamePage() {
   const [observerToken, setObserverToken] = useState<string | null>(null)
   const [gmToolsWorking, setGmToolsWorking] = useState(false)
 
+  const queryClient = useQueryClient()
+
   const { data: game, isLoading, isError, error } = useQuery({
     queryKey: ['game', id],
     queryFn: () => api.getGame(id!),
     enabled: !!id,
     retry: false,
     staleTime: 30_000,
+  })
+
+  useSignalR(id!, {
+    onClockAdded: (clock) => {
+      queryClient.setQueryData<GameDetailDto>(['game', id], (old) =>
+        old ? { ...old, clocks: [...old.clocks, clock] } : old
+      )
+    },
+    onClockUpdated: (clock) => {
+      queryClient.setQueryData<GameDetailDto>(['game', id], (old) =>
+        old
+          ? { ...old, clocks: old.clocks.map((c) => (c.id === clock.id ? clock : c)) }
+          : old
+      )
+    },
+    onClockRemoved: (clockId) => {
+      queryClient.setQueryData<GameDetailDto>(['game', id], (old) =>
+        old ? { ...old, clocks: old.clocks.filter((c) => c.id !== clockId) } : old
+      )
+    },
   })
 
   // api.ts throws `new Error('404 Not Found')` for 404 responses

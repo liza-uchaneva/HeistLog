@@ -3,7 +3,6 @@ import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { api } from '../services/api'
 import type { ClockDto, GameDetailDto } from '../services/api'
-import { useSignalR } from '../hooks/useSignalR'
 import { ClockWidget } from './ClockWidget'
 
 interface ClockListProps {
@@ -31,27 +30,6 @@ const SEGMENT_OPTIONS = [4, 6, 8, 10, 12]
 export function ClockList({ gameId, clocks, isGm }: ClockListProps) {
   const queryClient = useQueryClient()
   const gameQueryKey = ['game', gameId]
-
-  // SignalR — patch cache in place
-  useSignalR(gameId, {
-    onClockAdded: (clock) => {
-      queryClient.setQueryData<GameDetailDto>(gameQueryKey, (old) =>
-        old ? { ...old, clocks: [...old.clocks, clock] } : old
-      )
-    },
-    onClockUpdated: (clock) => {
-      queryClient.setQueryData<GameDetailDto>(gameQueryKey, (old) =>
-        old
-          ? { ...old, clocks: old.clocks.map((c) => (c.id === clock.id ? clock : c)) }
-          : old
-      )
-    },
-    onClockRemoved: (clockId) => {
-      queryClient.setQueryData<GameDetailDto>(gameQueryKey, (old) =>
-        old ? { ...old, clocks: old.clocks.filter((c) => c.id !== clockId) } : old
-      )
-    },
-  })
 
   const [showCreate, setShowCreate] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
