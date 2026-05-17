@@ -22,9 +22,9 @@ function RoleBadge({ role }: { role: string }) {
   )
 }
 
-function CopyableToken({ label, token }: { label: string; token: string }) {
+function CopyableToken({ label, url }: { label: string; url: string }) {
   const [copied, setCopied] = useState(false)
-  const fullUrl = `${window.location.origin}/join/${token}`
+  const fullUrl = url
 
   function handleCopy() {
     navigator.clipboard.writeText(fullUrl).then(() => {
@@ -159,10 +159,10 @@ export function GamePage() {
                   </button>
                 </div>
                 {inviteToken && (
-                  <CopyableToken label="Invite link" token={inviteToken} />
+                  <CopyableToken label="Invite link" url={`${window.location.origin}/join/${inviteToken}`} />
                 )}
                 {observerToken && (
-                  <CopyableToken label="Observer link (replaces previous)" token={observerToken} />
+                  <CopyableToken label="Observer link (replaces previous)" url={`${window.location.origin}/observe/${id!}?token=${observerToken}`} />
                 )}
               </div>
             )}
