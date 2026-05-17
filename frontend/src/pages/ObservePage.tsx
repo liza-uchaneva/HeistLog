@@ -45,7 +45,7 @@ export function ObservePage() {
     },
   }, {
     joinMethod: 'JoinGameAsObserver',
-    joinArgs: [id, token],
+    joinArgs: [id ?? '', token],
   })
 
   return (
