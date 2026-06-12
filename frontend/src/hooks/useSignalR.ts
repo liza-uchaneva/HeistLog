@@ -1,17 +1,29 @@
 // frontend/src/hooks/useSignalR.ts
 import * as signalR from '@microsoft/signalr'
 import { useEffect, useRef } from 'react'
-import type { ClockDto } from '../services/api'
+import type { ClockDto, PersonDto, PlaceDto, EntityNoteDto } from '../services/api'
 
 interface SignalRHandlers {
   onClockAdded?: (clock: ClockDto) => void
   onClockUpdated?: (clock: ClockDto) => void
   onClockRemoved?: (clockId: string) => void
+
+  onPersonAdded?: (person: PersonDto) => void
+  onPersonUpdated?: (person: PersonDto) => void
+  onPersonRemoved?: (personId: string) => void
+  onPersonNoteAdded?: (entityId: string, note: EntityNoteDto) => void
+  onPersonNoteRemoved?: (entityId: string, noteId: string) => void
+
+  onPlaceAdded?: (place: PlaceDto) => void
+  onPlaceUpdated?: (place: PlaceDto) => void
+  onPlaceRemoved?: (placeId: string) => void
+  onPlaceNoteAdded?: (entityId: string, note: EntityNoteDto) => void
+  onPlaceNoteRemoved?: (entityId: string, noteId: string) => void
 }
 
 interface UseSignalROptions {
-  joinMethod?: string  // default: 'JoinGame'
-  joinArgs?: any[]     // default: [gameId]
+  joinMethod?: string
+  joinArgs?: any[]
 }
 
 export function useSignalR(
@@ -35,16 +47,40 @@ export function useSignalR(
     connection.on('ClockRemoved', (clockId: string) =>
       handlersRef.current.onClockRemoved?.(clockId))
 
+    connection.on('PersonAdded', (person: PersonDto) =>
+      handlersRef.current.onPersonAdded?.(person))
+    connection.on('PersonUpdated', (person: PersonDto) =>
+      handlersRef.current.onPersonUpdated?.(person))
+    connection.on('PersonRemoved', (personId: string) =>
+      handlersRef.current.onPersonRemoved?.(personId))
+    connection.on('PersonNoteAdded', (entityId: string, note: EntityNoteDto) =>
+      handlersRef.current.onPersonNoteAdded?.(entityId, note))
+    connection.on('PersonNoteRemoved', (entityId: string, noteId: string) =>
+      handlersRef.current.onPersonNoteRemoved?.(entityId, noteId))
+
+    connection.on('PlaceAdded', (place: PlaceDto) =>
+      handlersRef.current.onPlaceAdded?.(place))
+    connection.on('PlaceUpdated', (place: PlaceDto) =>
+      handlersRef.current.onPlaceUpdated?.(place))
+    connection.on('PlaceRemoved', (placeId: string) =>
+      handlersRef.current.onPlaceRemoved?.(placeId))
+    connection.on('PlaceNoteAdded', (entityId: string, note: EntityNoteDto) =>
+      handlersRef.current.onPlaceNoteAdded?.(entityId, note))
+    connection.on('PlaceNoteRemoved', (entityId: string, noteId: string) =>
+      handlersRef.current.onPlaceNoteRemoved?.(entityId, noteId))
+
     const method = options?.joinMethod ?? 'JoinGame'
     const args = options?.joinArgs ?? [gameId]
 
     connection
       .start()
       .then(() => connection.invoke(method, ...args))
-      .catch(console.error)
+      .catch((err: unknown) => {
+        if (import.meta.env.DEV) console.error('SignalR connection failed:', err)
+      })
 
     return () => {
       connection.stop()
     }
-  }, [gameId]) // reconnect only if gameId changes
+  }, [gameId])
 }

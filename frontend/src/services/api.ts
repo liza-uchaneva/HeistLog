@@ -57,6 +57,42 @@ export interface ClockDto {
   createdAt: string
 }
 
+export interface EntityNoteDto {
+  id: string
+  content: string
+  visibility: 'Public' | 'GmOnly' | 'Personal'
+  authorId: string
+  authorDisplayName: string
+  createdAt: string
+}
+
+export interface LinkedClockDto {
+  id: string
+  name: string
+  currentValue: number
+  segmentCount: number
+}
+
+export interface PersonDto {
+  id: string
+  name: string
+  description: string | null
+  imageUrl: string | null
+  isHiddenFromPlayers: boolean
+  notes: EntityNoteDto[]
+  linkedClocks: LinkedClockDto[]
+}
+
+export interface PlaceDto {
+  id: string
+  name: string
+  description: string | null
+  imageUrl: string | null
+  isHiddenFromPlayers: boolean
+  notes: EntityNoteDto[]
+  linkedClocks: LinkedClockDto[]
+}
+
 export type ConsumeResult =
   | { ok: true; game: GameDto }
   | { ok: false; code: 'invalid' | 'used_or_expired' | 'already_participant' | 'unknown' }
@@ -151,4 +187,114 @@ export const api = {
 
   decrementClock: (gameId: string, clockId: string) =>
     fetchJson<ClockDto>(`/api/games/${gameId}/clocks/${clockId}/decrement`, { method: 'PATCH' }),
+
+  // People
+  getPeople: (gameId: string) =>
+    fetchJson<PersonDto[]>(`/api/games/${gameId}/people`),
+
+  createPerson: (gameId: string, body: { name: string; description: string | null }) =>
+    fetchJson<PersonDto>(`/api/games/${gameId}/people`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  updatePerson: (gameId: string, personId: string, body: { name: string; description: string | null }) =>
+    fetchJson<PersonDto>(`/api/games/${gameId}/people/${personId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+
+  deletePerson: (gameId: string, personId: string) =>
+    fetchJson<void>(`/api/games/${gameId}/people/${personId}`, { method: 'DELETE' }),
+
+  togglePersonVisibility: (gameId: string, personId: string, isHiddenFromPlayers: boolean) =>
+    fetchJson<PersonDto>(`/api/games/${gameId}/people/${personId}/visibility`, {
+      method: 'PATCH',
+      body: JSON.stringify({ isHiddenFromPlayers }),
+    }),
+
+  uploadPersonImage: async (gameId: string, personId: string, file: File): Promise<PersonDto> => {
+    const form = new FormData()
+    form.append('image', file)
+    const res = await fetch(`/api/games/${gameId}/people/${personId}/image`, {
+      method: 'POST',
+      credentials: 'include',
+      body: form,
+    })
+    if (!res.ok) throw new Error(`${res.status} ${res.statusText}`)
+    return res.json()
+  },
+
+  deletePersonImage: (gameId: string, personId: string) =>
+    fetchJson<PersonDto>(`/api/games/${gameId}/people/${personId}/image`, { method: 'DELETE' }),
+
+  addPersonNote: (gameId: string, personId: string, body: { content: string; visibility: string }) =>
+    fetchJson<EntityNoteDto>(`/api/games/${gameId}/people/${personId}/notes`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  deletePersonNote: (gameId: string, personId: string, noteId: string) =>
+    fetchJson<void>(`/api/games/${gameId}/people/${personId}/notes/${noteId}`, { method: 'DELETE' }),
+
+  linkClockToPerson: (gameId: string, personId: string, clockId: string) =>
+    fetchJson<PersonDto>(`/api/games/${gameId}/people/${personId}/clocks/${clockId}`, { method: 'POST' }),
+
+  unlinkClockFromPerson: (gameId: string, personId: string, clockId: string) =>
+    fetchJson<PersonDto>(`/api/games/${gameId}/people/${personId}/clocks/${clockId}`, { method: 'DELETE' }),
+
+  // Places
+  getPlaces: (gameId: string) =>
+    fetchJson<PlaceDto[]>(`/api/games/${gameId}/places`),
+
+  createPlace: (gameId: string, body: { name: string; description: string | null }) =>
+    fetchJson<PlaceDto>(`/api/games/${gameId}/places`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  updatePlace: (gameId: string, placeId: string, body: { name: string; description: string | null }) =>
+    fetchJson<PlaceDto>(`/api/games/${gameId}/places/${placeId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+
+  deletePlace: (gameId: string, placeId: string) =>
+    fetchJson<void>(`/api/games/${gameId}/places/${placeId}`, { method: 'DELETE' }),
+
+  togglePlaceVisibility: (gameId: string, placeId: string, isHiddenFromPlayers: boolean) =>
+    fetchJson<PlaceDto>(`/api/games/${gameId}/places/${placeId}/visibility`, {
+      method: 'PATCH',
+      body: JSON.stringify({ isHiddenFromPlayers }),
+    }),
+
+  uploadPlaceImage: async (gameId: string, placeId: string, file: File): Promise<PlaceDto> => {
+    const form = new FormData()
+    form.append('image', file)
+    const res = await fetch(`/api/games/${gameId}/places/${placeId}/image`, {
+      method: 'POST',
+      credentials: 'include',
+      body: form,
+    })
+    if (!res.ok) throw new Error(`${res.status} ${res.statusText}`)
+    return res.json()
+  },
+
+  deletePlaceImage: (gameId: string, placeId: string) =>
+    fetchJson<PlaceDto>(`/api/games/${gameId}/places/${placeId}/image`, { method: 'DELETE' }),
+
+  addPlaceNote: (gameId: string, placeId: string, body: { content: string; visibility: string }) =>
+    fetchJson<EntityNoteDto>(`/api/games/${gameId}/places/${placeId}/notes`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  deletePlaceNote: (gameId: string, placeId: string, noteId: string) =>
+    fetchJson<void>(`/api/games/${gameId}/places/${placeId}/notes/${noteId}`, { method: 'DELETE' }),
+
+  linkClockToPlace: (gameId: string, placeId: string, clockId: string) =>
+    fetchJson<PlaceDto>(`/api/games/${gameId}/places/${placeId}/clocks/${clockId}`, { method: 'POST' }),
+
+  unlinkClockFromPlace: (gameId: string, placeId: string, clockId: string) =>
+    fetchJson<PlaceDto>(`/api/games/${gameId}/places/${placeId}/clocks/${clockId}`, { method: 'DELETE' }),
 }
