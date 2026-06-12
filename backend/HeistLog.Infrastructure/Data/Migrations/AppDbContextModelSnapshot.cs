@@ -54,6 +54,54 @@ namespace HeistLog.Infrastructure.Data.Migrations
                     b.ToTable("Clocks");
                 });
 
+            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.EntityClockLink", b =>
+                {
+                    b.Property<Guid>("EntityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ClockId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("EntityId", "ClockId");
+
+                    b.HasIndex("ClockId");
+
+                    b.ToTable("EntityClockLinks");
+                });
+
+            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.EntityNote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AuthorId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EntityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Visibility")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuthorId");
+
+                    b.HasIndex("EntityId");
+
+                    b.ToTable("EntityNotes");
+                });
+
             modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.Game", b =>
                 {
                     b.Property<Guid>("Id")
@@ -79,6 +127,54 @@ namespace HeistLog.Infrastructure.Data.Migrations
                     b.HasIndex("CreatedById");
 
                     b.ToTable("Games");
+                });
+
+            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.GameEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedById")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("text");
+
+                    b.Property<string>("EntityType")
+                        .IsRequired()
+                        .HasMaxLength(13)
+                        .HasColumnType("character varying(13)");
+
+                    b.Property<Guid>("GameId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ImagePath")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsHiddenFromPlayers")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("GameId");
+
+                    b.ToTable("GameEntities");
+
+                    b.HasDiscriminator<string>("EntityType").HasValue("GameEntity");
+
+                    b.UseTphMappingStrategy();
                 });
 
             modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.GameParticipant", b =>
@@ -386,6 +482,20 @@ namespace HeistLog.Infrastructure.Data.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.Person", b =>
+                {
+                    b.HasBaseType("HeistLog.Infrastructure.Data.Entities.GameEntity");
+
+                    b.HasDiscriminator().HasValue("Person");
+                });
+
+            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.Place", b =>
+                {
+                    b.HasBaseType("HeistLog.Infrastructure.Data.Entities.GameEntity");
+
+                    b.HasDiscriminator().HasValue("Place");
+                });
+
             modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.Clock", b =>
                 {
                     b.HasOne("HeistLog.Infrastructure.Data.Entities.Game", "Game")
@@ -397,6 +507,44 @@ namespace HeistLog.Infrastructure.Data.Migrations
                     b.Navigation("Game");
                 });
 
+            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.EntityClockLink", b =>
+                {
+                    b.HasOne("HeistLog.Infrastructure.Data.Entities.Clock", "Clock")
+                        .WithMany()
+                        .HasForeignKey("ClockId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("HeistLog.Infrastructure.Data.Entities.GameEntity", "Entity")
+                        .WithMany("ClockLinks")
+                        .HasForeignKey("EntityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Clock");
+
+                    b.Navigation("Entity");
+                });
+
+            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.EntityNote", b =>
+                {
+                    b.HasOne("HeistLog.Infrastructure.Identity.ApplicationUser", "Author")
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("HeistLog.Infrastructure.Data.Entities.GameEntity", "Entity")
+                        .WithMany("Notes")
+                        .HasForeignKey("EntityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Author");
+
+                    b.Navigation("Entity");
+                });
+
             modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.Game", b =>
                 {
                     b.HasOne("HeistLog.Infrastructure.Identity.ApplicationUser", "CreatedBy")
@@ -406,6 +554,25 @@ namespace HeistLog.Infrastructure.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("CreatedBy");
+                });
+
+            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.GameEntity", b =>
+                {
+                    b.HasOne("HeistLog.Infrastructure.Identity.ApplicationUser", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("HeistLog.Infrastructure.Data.Entities.Game", "Game")
+                        .WithMany("Entities")
+                        .HasForeignKey("GameId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("Game");
                 });
 
             modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.GameParticipant", b =>
@@ -518,11 +685,20 @@ namespace HeistLog.Infrastructure.Data.Migrations
                 {
                     b.Navigation("Clocks");
 
+                    b.Navigation("Entities");
+
                     b.Navigation("Invites");
 
                     b.Navigation("ObserverLinks");
 
                     b.Navigation("Participants");
+                });
+
+            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.GameEntity", b =>
+                {
+                    b.Navigation("ClockLinks");
+
+                    b.Navigation("Notes");
                 });
 #pragma warning restore 612, 618
         }
