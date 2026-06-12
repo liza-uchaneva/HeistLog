@@ -334,12 +334,13 @@ public class EntityService(AppDbContext db) : IEntityService
 
     // ── Shared ────────────────────────────────────────────────────────────────
 
-    public async Task DeleteEntityAsync(Guid gameId, Guid entityId, string userId)
+    public async Task<bool> DeleteEntityAsync(Guid gameId, Guid entityId, string userId)
     {
         await EnsureGmAsync(gameId, userId);
         var entity = await db.GameEntities
             .FirstOrDefaultAsync(e => e.Id == entityId && e.GameId == gameId)
             ?? throw new KeyNotFoundException();
+        var wasVisible = !entity.IsHiddenFromPlayers;
         if (entity.ImagePath != null)
         {
             var filePath = Path.Combine(_contentRootPath, entity.ImagePath);
@@ -347,6 +348,7 @@ public class EntityService(AppDbContext db) : IEntityService
         }
         db.GameEntities.Remove(entity);
         await db.SaveChangesAsync();
+        return wasVisible;
     }
 
     public async Task<EntityNoteDto> AddNoteAsync(

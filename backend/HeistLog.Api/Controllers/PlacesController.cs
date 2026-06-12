@@ -77,10 +77,13 @@ public class PlacesController(IEntityService entityService, IHubContext<GameHub>
     {
         try
         {
-            await entityService.DeleteEntityAsync(gameId, id, UserId);
+            var wasVisible = await entityService.DeleteEntityAsync(gameId, id, UserId);
             await hub.Clients.Group(GmGroup(gameId)).SendAsync("PlaceRemoved", id);
-            await hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PlaceRemoved", id);
-            await hub.Clients.Group(ObserversGroup(gameId)).SendAsync("PlaceRemoved", id);
+            if (wasVisible)
+            {
+                await hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PlaceRemoved", id);
+                await hub.Clients.Group(ObserversGroup(gameId)).SendAsync("PlaceRemoved", id);
+            }
             return NoContent();
         }
         catch (UnauthorizedAccessException) { return Forbid(); }

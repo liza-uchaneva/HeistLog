@@ -80,10 +80,13 @@ public class PeopleController(IEntityService entityService, IHubContext<GameHub>
     {
         try
         {
-            await entityService.DeleteEntityAsync(gameId, id, UserId);
+            var wasVisible = await entityService.DeleteEntityAsync(gameId, id, UserId);
             await hub.Clients.Group(GmGroup(gameId)).SendAsync("PersonRemoved", id);
-            await hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PersonRemoved", id);
-            await hub.Clients.Group(ObserversGroup(gameId)).SendAsync("PersonRemoved", id);
+            if (wasVisible)
+            {
+                await hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PersonRemoved", id);
+                await hub.Clients.Group(ObserversGroup(gameId)).SendAsync("PersonRemoved", id);
+            }
             return NoContent();
         }
         catch (UnauthorizedAccessException) { return Forbid(); }

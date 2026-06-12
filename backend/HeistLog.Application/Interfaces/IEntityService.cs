@@ -26,7 +26,7 @@ public interface IEntityService
     Task<PlaceDto> UnlinkClockFromPlaceAsync(Guid gameId, Guid entityId, Guid clockId, string userId);
 
     // --- Shared ---
-    Task DeleteEntityAsync(Guid gameId, Guid entityId, string userId);
+    Task<bool> DeleteEntityAsync(Guid gameId, Guid entityId, string userId);
     Task<EntityNoteDto> AddNoteAsync(Guid gameId, Guid entityId, string userId, string content, string visibility);
     Task<EntityNoteDeleteResult> DeleteNoteAsync(Guid gameId, Guid entityId, Guid noteId, string userId);
 }
