@@ -84,19 +84,24 @@ public class EntityService(AppDbContext db) : IEntityService
         var uploadsDir = Path.Combine(_contentRootPath, "uploads", gameId.ToString());
         Directory.CreateDirectory(uploadsDir);
 
-        if (entity.ImagePath != null)
-        {
-            var oldFile = Path.Combine(_contentRootPath, entity.ImagePath);
-            if (File.Exists(oldFile)) File.Delete(oldFile);
-        }
-
         var fileName = $"{entityId}{extension}";
         var filePath = Path.Combine(uploadsDir, fileName);
+        var oldImagePath = entity.ImagePath;
+
+        // Write new file first
         await using var fs = File.Create(filePath);
         await imageStream.CopyToAsync(fs);
 
+        // Update DB only after write succeeds
         entity.ImagePath = $"uploads/{gameId}/{fileName}";
         await db.SaveChangesAsync();
+
+        // Delete old file only after DB is committed, and only if it's a different path
+        if (oldImagePath != null && oldImagePath != entity.ImagePath)
+        {
+            var oldFile = Path.Combine(_contentRootPath, oldImagePath);
+            if (File.Exists(oldFile)) File.Delete(oldFile);
+        }
     }
 
     // ── People ────────────────────────────────────────────────────────────────
