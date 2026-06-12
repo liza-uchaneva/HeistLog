@@ -14,24 +14,22 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<PlayerInvite> PlayerInvites { get; set; } = null!;
     public DbSet<ObserverLink> ObserverLinks { get; set; } = null!;
     public DbSet<Clock> Clocks { get; set; } = null!;
+    public DbSet<GameEntity> GameEntities { get; set; } = null!;
+    public DbSet<EntityNote> EntityNotes { get; set; } = null!;
+    public DbSet<EntityClockLink> EntityClockLinks { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
 
-        // Unique constraint: one participant row per (game, user)
         builder.Entity<GameParticipant>()
             .HasIndex(gp => new { gp.GameId, gp.UserId })
             .IsUnique();
 
-        // Unique index on invite token (used for lookup by token)
         builder.Entity<PlayerInvite>()
             .HasIndex(pi => pi.Token)
             .IsUnique();
 
-        // Bind navigation properties to explicit FK columns.
-        // Without this, EF would create shadow FK columns (CreatedById, UsedById)
-        // because the property names don't match the default convention ({Nav}Id).
         builder.Entity<PlayerInvite>()
             .HasOne(pi => pi.CreatedBy)
             .WithMany()
@@ -42,7 +40,6 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .WithMany()
             .HasForeignKey(pi => pi.UsedByUserId);
 
-        // Unique index on observer link token
         builder.Entity<ObserverLink>()
             .HasIndex(ol => ol.Token)
             .IsUnique();
@@ -52,6 +49,57 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             entity.HasOne(c => c.Game)
                 .WithMany(g => g.Clocks)
                 .HasForeignKey(c => c.GameId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // TPH: one GameEntities table, EntityType discriminator column
+        builder.Entity<GameEntity>()
+            .HasDiscriminator<string>("EntityType")
+            .HasValue<Person>("Person")
+            .HasValue<Place>("Place");
+
+        builder.Entity<GameEntity>(entity =>
+        {
+            entity.HasOne(e => e.Game)
+                .WithMany(g => g.Entities)
+                .HasForeignKey(e => e.GameId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.CreatedBy)
+                .WithMany()
+                .HasForeignKey(e => e.CreatedById);
+
+            entity.Property(e => e.Name).HasMaxLength(200);
+        });
+
+        builder.Entity<EntityNote>(entity =>
+        {
+            entity.HasOne(n => n.Entity)
+                .WithMany(e => e.Notes)
+                .HasForeignKey(n => n.EntityId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(n => n.Author)
+                .WithMany()
+                .HasForeignKey(n => n.AuthorId);
+
+            entity.Property(n => n.Visibility)
+                .HasConversion<string>();
+        });
+
+        builder.Entity<EntityClockLink>(entity =>
+        {
+            entity.HasKey(el => new { el.EntityId, el.ClockId });
+
+            entity.HasOne(el => el.Entity)
+                .WithMany(e => e.ClockLinks)
+                .HasForeignKey(el => el.EntityId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // DB-level cascade: deleting a clock removes its links (entity is unaffected)
+            entity.HasOne(el => el.Clock)
+                .WithMany()
+                .HasForeignKey(el => el.ClockId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }
