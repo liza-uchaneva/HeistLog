@@ -5,9 +5,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../hooks/useAuth'
 import { useSignalR } from '../hooks/useSignalR'
 import { api } from '../services/api'
-import type { GameDetailDto } from '../services/api'
+import type { GameDetailDto, PersonDto, PlaceDto } from '../services/api'
 import { PlayersPanel } from '../components/PlayersPanel'
 import { ClockList } from '../components/ClockList'
+import { EntityList } from '../components/EntityList'
+
+type Tab = 'clocks' | 'people' | 'places'
 
 function RoleBadge({ role }: { role: string }) {
   const isGm = role === 'GM'
@@ -26,10 +29,9 @@ function RoleBadge({ role }: { role: string }) {
 
 function CopyableToken({ label, url }: { label: string; url: string }) {
   const [copied, setCopied] = useState(false)
-  const fullUrl = url
 
   function handleCopy() {
-    navigator.clipboard.writeText(fullUrl).then(() => {
+    navigator.clipboard.writeText(url).then(() => {
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     })
@@ -41,7 +43,7 @@ function CopyableToken({ label, url }: { label: string; url: string }) {
       <div className="flex gap-2 items-center">
         <input
           readOnly
-          value={fullUrl}
+          value={url}
           className="flex-1 bg-[#0d0d0f] border border-[#2a2a35] rounded text-[#a0a0b8] text-[10px] px-2 py-1 outline-none"
         />
         <button
@@ -61,6 +63,7 @@ export function GamePage() {
   const [inviteToken, setInviteToken] = useState<string | null>(null)
   const [observerToken, setObserverToken] = useState<string | null>(null)
   const [gmToolsWorking, setGmToolsWorking] = useState(false)
+  const [activeTab, setActiveTab] = useState<Tab>('clocks')
 
   const queryClient = useQueryClient()
 
@@ -71,6 +74,22 @@ export function GamePage() {
     retry: false,
     staleTime: 30_000,
   })
+
+  const { data: people = [] } = useQuery({
+    queryKey: ['people', id],
+    queryFn: () => api.getPeople(id!),
+    enabled: !!id && !!game,
+    staleTime: 30_000,
+  })
+
+  const { data: places = [] } = useQuery({
+    queryKey: ['places', id],
+    queryFn: () => api.getPlaces(id!),
+    enabled: !!id && !!game,
+    staleTime: 30_000,
+  })
+
+  const isGm = game?.myRole === 'GM'
 
   useSignalR(id!, {
     onClockAdded: (clock) => {
@@ -90,9 +109,72 @@ export function GamePage() {
         old ? { ...old, clocks: old.clocks.filter((c) => c.id !== clockId) } : old
       )
     },
+
+    onPersonAdded: (person) => {
+      queryClient.setQueryData<PersonDto[]>(['people', id], (old = []) =>
+        old.some(p => p.id === person.id) ? old : [...old, person]
+      )
+    },
+    onPersonUpdated: (person) => {
+      queryClient.setQueryData<PersonDto[]>(['people', id], (old = []) =>
+        old.map(p => p.id === person.id ? person : p)
+      )
+    },
+    onPersonRemoved: (personId) => {
+      queryClient.setQueryData<PersonDto[]>(['people', id], (old = []) =>
+        old.filter(p => p.id !== personId)
+      )
+    },
+    onPersonNoteAdded: (entityId, note) => {
+      queryClient.setQueryData<PersonDto[]>(['people', id], (old = []) =>
+        old.map(p =>
+          p.id === entityId
+            ? { ...p, notes: p.notes.some(n => n.id === note.id) ? p.notes : [...p.notes, note] }
+            : p
+        )
+      )
+    },
+    onPersonNoteRemoved: (entityId, noteId) => {
+      queryClient.setQueryData<PersonDto[]>(['people', id], (old = []) =>
+        old.map(p =>
+          p.id === entityId ? { ...p, notes: p.notes.filter(n => n.id !== noteId) } : p
+        )
+      )
+    },
+
+    onPlaceAdded: (place) => {
+      queryClient.setQueryData<PlaceDto[]>(['places', id], (old = []) =>
+        old.some(p => p.id === place.id) ? old : [...old, place]
+      )
+    },
+    onPlaceUpdated: (place) => {
+      queryClient.setQueryData<PlaceDto[]>(['places', id], (old = []) =>
+        old.map(p => p.id === place.id ? place : p)
+      )
+    },
+    onPlaceRemoved: (placeId) => {
+      queryClient.setQueryData<PlaceDto[]>(['places', id], (old = []) =>
+        old.filter(p => p.id !== placeId)
+      )
+    },
+    onPlaceNoteAdded: (entityId, note) => {
+      queryClient.setQueryData<PlaceDto[]>(['places', id], (old = []) =>
+        old.map(p =>
+          p.id === entityId
+            ? { ...p, notes: p.notes.some(n => n.id === note.id) ? p.notes : [...p.notes, note] }
+            : p
+        )
+      )
+    },
+    onPlaceNoteRemoved: (entityId, noteId) => {
+      queryClient.setQueryData<PlaceDto[]>(['places', id], (old = []) =>
+        old.map(p =>
+          p.id === entityId ? { ...p, notes: p.notes.filter(n => n.id !== noteId) } : p
+        )
+      )
+    },
   })
 
-  // api.ts throws `new Error('404 Not Found')` for 404 responses
   const isNotFound = isError && error instanceof Error && error.message.startsWith('404')
 
   async function handleGenerateInvite() {
@@ -122,10 +204,6 @@ export function GamePage() {
       {/* Top bar */}
       <div className="bg-[#13131c] border-b border-[#2a2a35] px-4 py-2.5 flex justify-between items-center">
         <div className="flex items-center gap-2.5 text-[11px]">
-          <Link to="/dashboard" className="text-[#6b6b7a] hover:text-[#a0a0b8] transition-colors">
-            ← Dashboard
-          </Link>
-          <span className="text-[#2a2a35]">|</span>
           {game && (
             <>
               <span className="text-[#e8e8f0] text-[12px] font-semibold">{game.name}</span>
@@ -134,7 +212,9 @@ export function GamePage() {
           )}
         </div>
         <div className="flex items-center gap-3 text-[11px]">
-          <span className="text-[#6b6b7a]">{user?.displayName}</span>
+          <Link to="/dashboard" className="text-[#6b6b7a] hover:text-[#a0a0b8] transition-colors cursor-pointer">
+            {user?.displayName}
+          </Link>
           <button
             onClick={logout}
             className="text-[#c8a96e] hover:text-[#e8c88e] transition-colors cursor-pointer"
@@ -161,7 +241,7 @@ export function GamePage() {
         {game && (
           <>
             {/* GM Tools */}
-            {game.myRole === 'GM' && (
+            {isGm && (
               <div className="bg-[#1a1a24] border border-[#2a2a35] rounded px-3 py-2.5">
                 <div className="text-[#6b6b7a] text-[10px] tracking-[1px] uppercase mb-2">
                   GM Tools
@@ -191,20 +271,63 @@ export function GamePage() {
               </div>
             )}
 
-            {/* Clocks */}
-            <ClockList
-              gameId={id!}
-              clocks={game.clocks}
-              isGm={game.myRole === 'GM'}
-            />
-            <div className="border border-dashed border-[#2a2a35] rounded px-3 py-2 text-center">
-              <div className="text-[#3a3a4a] text-[10px]">Gangs — coming in Plan 3</div>
+            {/* Tab bar */}
+            <div className="flex gap-1">
+              {(['clocks', 'people', 'places'] as Tab[]).map(tab => (
+                <button
+                  key={tab}
+                  onClick={() => setActiveTab(tab)}
+                  className={`px-3 py-1 rounded-full text-[10px] transition-colors cursor-pointer capitalize ${
+                    activeTab === tab
+                      ? 'bg-[#2a2218] text-[#c8a96e] border border-[#3a3020]'
+                      : 'text-[#6b6b7a] hover:text-[#a0a0b8]'
+                  }`}
+                >
+                  {tab}
+                </button>
+              ))}
             </div>
+
+            {/* Tab content */}
+            {activeTab === 'clocks' && (
+              <ClockList
+                gameId={id!}
+                clocks={game.clocks}
+                isGm={isGm}
+              />
+            )}
+
+            {activeTab === 'people' && (
+              <EntityList
+                gameId={id!}
+                entityType="person"
+                entities={people}
+                isGm={isGm}
+                currentUserId={user?.id ?? ''}
+                availableClocks={game.clocks}
+                onEntitiesChanged={(updated) =>
+                  queryClient.setQueryData<PersonDto[]>(['people', id], updated as PersonDto[])
+                }
+              />
+            )}
+
+            {activeTab === 'places' && (
+              <EntityList
+                gameId={id!}
+                entityType="place"
+                entities={places}
+                isGm={isGm}
+                currentUserId={user?.id ?? ''}
+                availableClocks={game.clocks}
+                onEntitiesChanged={(updated) =>
+                  queryClient.setQueryData<PlaceDto[]>(['places', id], updated as PlaceDto[])
+                }
+              />
+            )}
           </>
         )}
       </div>
 
-      {/* Floating players panel — outside constrained container for correct viewport anchoring */}
       {game && <PlayersPanel gameId={id!} participants={game.participants} />}
     </div>
   )
