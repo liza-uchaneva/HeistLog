@@ -12,14 +12,14 @@ namespace HeistLog.Api.Controllers;
 
 public record CreateClockRequest(
     [MaxLength(200)] string Name,
-    [Range(1, 12)] int SegmentCount,
+    int SegmentCount,
     [Range(0, 12)] int CurrentValue,
     bool IsVisibleToPlayers,
     bool IsTemporary);
 
 public record UpdateClockRequest(
     [MaxLength(200)] string Name,
-    [Range(1, 12)] int SegmentCount,
+    int SegmentCount,
     [Range(0, 12)] int CurrentValue,
     bool IsVisibleToPlayers,
     bool IsTemporary);
