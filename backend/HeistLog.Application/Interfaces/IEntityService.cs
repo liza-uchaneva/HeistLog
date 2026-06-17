@@ -12,8 +12,8 @@ public interface IEntityService
     Task<PersonVisibilityResult> TogglePersonVisibilityAsync(Guid gameId, Guid entityId, string userId, bool isHidden);
     Task<PersonDto> UploadPersonImageAsync(Guid gameId, Guid entityId, string userId, Stream imageStream, string extension);
     Task<PersonDto> DeletePersonImageAsync(Guid gameId, Guid entityId, string userId);
-    Task<PersonDto> LinkClockToPersonAsync(Guid gameId, Guid entityId, Guid clockId, string userId);
-    Task<PersonDto> UnlinkClockFromPersonAsync(Guid gameId, Guid entityId, Guid clockId, string userId);
+    Task<PersonClockResult> LinkClockToPersonAsync(Guid gameId, Guid entityId, Guid clockId, string userId);
+    Task<PersonClockResult> UnlinkClockFromPersonAsync(Guid gameId, Guid entityId, Guid clockId, string userId);
 
     // --- Places ---
     Task<IReadOnlyList<PlaceDto>> GetPlacesAsync(Guid gameId, string userId);
@@ -22,8 +22,8 @@ public interface IEntityService
     Task<PlaceVisibilityResult> TogglePlaceVisibilityAsync(Guid gameId, Guid entityId, string userId, bool isHidden);
     Task<PlaceDto> UploadPlaceImageAsync(Guid gameId, Guid entityId, string userId, Stream imageStream, string extension);
     Task<PlaceDto> DeletePlaceImageAsync(Guid gameId, Guid entityId, string userId);
-    Task<PlaceDto> LinkClockToPlaceAsync(Guid gameId, Guid entityId, Guid clockId, string userId);
-    Task<PlaceDto> UnlinkClockFromPlaceAsync(Guid gameId, Guid entityId, Guid clockId, string userId);
+    Task<PlaceClockResult> LinkClockToPlaceAsync(Guid gameId, Guid entityId, Guid clockId, string userId);
+    Task<PlaceClockResult> UnlinkClockFromPlaceAsync(Guid gameId, Guid entityId, Guid clockId, string userId);
 
     // --- Shared ---
     Task<bool> DeleteEntityAsync(Guid gameId, Guid entityId, string userId);

@@ -188,7 +188,7 @@ public class EntityService(AppDbContext db) : IEntityService
         return ToPersonDto(await GetEntityInGameAsync<Person>(gameId, entityId), userId, isGm: true);
     }
 
-    public async Task<PersonDto> LinkClockToPersonAsync(
+    public async Task<PersonClockResult> LinkClockToPersonAsync(
         Guid gameId, Guid entityId, Guid clockId, string userId)
     {
         await EnsureGmAsync(gameId, userId);
@@ -203,10 +203,13 @@ public class EntityService(AppDbContext db) : IEntityService
             db.EntityClockLinks.Add(new EntityClockLink { EntityId = entityId, ClockId = clockId });
             await db.SaveChangesAsync();
         }
-        return ToPersonDto(await GetEntityInGameAsync<Person>(gameId, entityId), userId, isGm: true);
+        var entity = await GetEntityInGameAsync<Person>(gameId, entityId);
+        return new PersonClockResult(
+            GmView: ToPersonDto(entity, userId, isGm: true),
+            PlayerView: ToPersonDto(entity, "", isGm: false));
     }
 
-    public async Task<PersonDto> UnlinkClockFromPersonAsync(
+    public async Task<PersonClockResult> UnlinkClockFromPersonAsync(
         Guid gameId, Guid entityId, Guid clockId, string userId)
     {
         await EnsureGmAsync(gameId, userId);
@@ -217,7 +220,10 @@ public class EntityService(AppDbContext db) : IEntityService
             db.EntityClockLinks.Remove(link);
             await db.SaveChangesAsync();
         }
-        return ToPersonDto(await GetEntityInGameAsync<Person>(gameId, entityId), userId, isGm: true);
+        var entity = await GetEntityInGameAsync<Person>(gameId, entityId);
+        return new PersonClockResult(
+            GmView: ToPersonDto(entity, userId, isGm: true),
+            PlayerView: ToPersonDto(entity, "", isGm: false));
     }
 
     // ── Places ────────────────────────────────────────────────────────────────
@@ -302,7 +308,7 @@ public class EntityService(AppDbContext db) : IEntityService
         return ToPlaceDto(await GetEntityInGameAsync<Place>(gameId, entityId), userId, isGm: true);
     }
 
-    public async Task<PlaceDto> LinkClockToPlaceAsync(
+    public async Task<PlaceClockResult> LinkClockToPlaceAsync(
         Guid gameId, Guid entityId, Guid clockId, string userId)
     {
         await EnsureGmAsync(gameId, userId);
@@ -317,10 +323,13 @@ public class EntityService(AppDbContext db) : IEntityService
             db.EntityClockLinks.Add(new EntityClockLink { EntityId = entityId, ClockId = clockId });
             await db.SaveChangesAsync();
         }
-        return ToPlaceDto(await GetEntityInGameAsync<Place>(gameId, entityId), userId, isGm: true);
+        var entity = await GetEntityInGameAsync<Place>(gameId, entityId);
+        return new PlaceClockResult(
+            GmView: ToPlaceDto(entity, userId, isGm: true),
+            PlayerView: ToPlaceDto(entity, "", isGm: false));
     }
 
-    public async Task<PlaceDto> UnlinkClockFromPlaceAsync(
+    public async Task<PlaceClockResult> UnlinkClockFromPlaceAsync(
         Guid gameId, Guid entityId, Guid clockId, string userId)
     {
         await EnsureGmAsync(gameId, userId);
@@ -331,7 +340,10 @@ public class EntityService(AppDbContext db) : IEntityService
             db.EntityClockLinks.Remove(link);
             await db.SaveChangesAsync();
         }
-        return ToPlaceDto(await GetEntityInGameAsync<Place>(gameId, entityId), userId, isGm: true);
+        var entity = await GetEntityInGameAsync<Place>(gameId, entityId);
+        return new PlaceClockResult(
+            GmView: ToPlaceDto(entity, userId, isGm: true),
+            PlayerView: ToPlaceDto(entity, "", isGm: false));
     }
 
     // ── Shared ────────────────────────────────────────────────────────────────

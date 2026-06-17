@@ -222,14 +222,14 @@ public class PlacesController(IEntityService entityService, IHubContext<GameHub>
     {
         try
         {
-            var dto = await entityService.LinkClockToPlaceAsync(gameId, id, clockId, UserId);
-            await hub.Clients.Group(GmGroup(gameId)).SendAsync("PlaceUpdated", dto);
-            if (!dto.IsHiddenFromPlayers)
+            var result = await entityService.LinkClockToPlaceAsync(gameId, id, clockId, UserId);
+            await hub.Clients.Group(GmGroup(gameId)).SendAsync("PlaceUpdated", result.GmView);
+            if (!result.GmView.IsHiddenFromPlayers)
             {
-                await hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PlaceUpdated", dto);
-                await hub.Clients.Group(ObserversGroup(gameId)).SendAsync("PlaceUpdated", dto);
+                await hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PlaceUpdated", result.PlayerView);
+                await hub.Clients.Group(ObserversGroup(gameId)).SendAsync("PlaceUpdated", result.PlayerView);
             }
-            return Ok(dto);
+            return Ok(result.GmView);
         }
         catch (UnauthorizedAccessException) { return Forbid(); }
         catch (KeyNotFoundException) { return NotFound(); }
@@ -240,14 +240,14 @@ public class PlacesController(IEntityService entityService, IHubContext<GameHub>
     {
         try
         {
-            var dto = await entityService.UnlinkClockFromPlaceAsync(gameId, id, clockId, UserId);
-            await hub.Clients.Group(GmGroup(gameId)).SendAsync("PlaceUpdated", dto);
-            if (!dto.IsHiddenFromPlayers)
+            var result = await entityService.UnlinkClockFromPlaceAsync(gameId, id, clockId, UserId);
+            await hub.Clients.Group(GmGroup(gameId)).SendAsync("PlaceUpdated", result.GmView);
+            if (!result.GmView.IsHiddenFromPlayers)
             {
-                await hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PlaceUpdated", dto);
-                await hub.Clients.Group(ObserversGroup(gameId)).SendAsync("PlaceUpdated", dto);
+                await hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PlaceUpdated", result.PlayerView);
+                await hub.Clients.Group(ObserversGroup(gameId)).SendAsync("PlaceUpdated", result.PlayerView);
             }
-            return Ok(dto);
+            return Ok(result.GmView);
         }
         catch (UnauthorizedAccessException) { return Forbid(); }
         catch (KeyNotFoundException) { return NotFound(); }
