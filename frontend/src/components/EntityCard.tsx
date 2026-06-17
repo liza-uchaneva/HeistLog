@@ -1,6 +1,7 @@
 // frontend/src/components/EntityCard.tsx
 import { useRef, useState } from 'react'
 import type { PersonDto, PlaceDto, EntityNoteDto, ClockDto } from '../services/api'
+import { ClockFace } from './ClockFace'
 
 type EntityDto = PersonDto | PlaceDto
 
@@ -35,14 +36,6 @@ const VISIBILITY_LABEL: Record<string, string> = {
   Personal: 'Personal (you)',
 }
 
-function MiniClock({ name, currentValue, segmentCount }: { name: string; currentValue: number; segmentCount: number }) {
-  return (
-    <span className="inline-flex items-center gap-1 bg-[#13131c] border border-[#2a2a35] rounded px-1.5 py-0.5 text-[10px] text-[#a0a0b8]">
-      <span className="text-[#c8a96e]">◔</span>
-      {name} {currentValue}/{segmentCount}
-    </span>
-  )
-}
 
 export function EntityCard({
   entity, entityType, gameId, isGm, currentUserId, availableClocks,
@@ -159,7 +152,15 @@ export function EntityCard({
           )}
           <div className="flex flex-wrap gap-1 mt-1">
             {entity.linkedClocks.map(lc => (
-              <MiniClock key={lc.id} name={lc.name} currentValue={lc.currentValue} segmentCount={lc.segmentCount} />
+              <span key={lc.id} className="inline-flex items-center gap-1 bg-[#13131c] border border-[#2a2a35] rounded px-1.5 py-0.5 text-[10px] text-[#a0a0b8]">
+                <ClockFace
+                  segmentCount={lc.segmentCount}
+                  currentValue={lc.currentValue}
+                  size={14}
+                  color={lc.isTemporary ? '#6e9ec8' : '#c8a96e'}
+                />
+                {lc.name} {lc.currentValue}/{lc.segmentCount}
+              </span>
             ))}
           </div>
         </div>
@@ -256,12 +257,18 @@ export function EntityCard({
             <div className="text-[#6b6b7a] text-[9px] uppercase tracking-[1px] mb-1.5">Linked Clocks</div>
             <div className="flex flex-wrap gap-1.5">
               {entity.linkedClocks.map(lc => (
-                <div key={lc.id} className="flex items-center gap-1 bg-[#13131c] border border-[#2a2a35] rounded px-1.5 py-0.5">
-                  <span className="text-[#a0a0b8] text-[10px]">◔ {lc.name} {lc.currentValue}/{lc.segmentCount}</span>
+                <div key={lc.id} className="flex flex-col items-center gap-1 bg-[#13131c] border border-[#2a2a35] rounded px-2 py-1.5">
+                  <ClockFace
+                    segmentCount={lc.segmentCount}
+                    currentValue={lc.currentValue}
+                    size={48}
+                    color={lc.isTemporary ? '#6e9ec8' : '#c8a96e'}
+                  />
+                  <span className="text-[#a0a0b8] text-[9px]">{lc.name} {lc.currentValue}/{lc.segmentCount}</span>
                   {isGm && (
                     <button
                       onClick={() => handleUnlinkClock(lc.id)}
-                      className="text-[#3a3a4a] hover:text-red-400 text-[9px] ml-0.5 cursor-pointer"
+                      className="text-[#3a3a4a] hover:text-red-400 text-[9px] cursor-pointer"
                     >
                       ✕
                     </button>
