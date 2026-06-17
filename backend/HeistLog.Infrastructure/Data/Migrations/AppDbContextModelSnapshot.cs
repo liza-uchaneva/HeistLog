@@ -37,6 +37,9 @@ namespace HeistLog.Infrastructure.Data.Migrations
                     b.Property<Guid>("GameId")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("IsTemporary")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("IsVisibleToPlayers")
                         .HasColumnType("boolean");
 

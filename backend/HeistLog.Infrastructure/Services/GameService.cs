@@ -96,7 +96,7 @@ public class GameService : IGameService
             .OrderBy(c => c.CreatedAt)
             .Select(c => new ClockDto(
                 c.Id, c.GameId, c.Name, c.SegmentCount, c.CurrentValue,
-                c.IsVisibleToPlayers, c.CreatedAt))
+                c.IsVisibleToPlayers, c.IsTemporary, c.CreatedAt))
             .ToListAsync();
 
         return new GameDetailDto(

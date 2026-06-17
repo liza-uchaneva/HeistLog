@@ -11,7 +11,7 @@ public class ClockService(AppDbContext db) : IClockService
 {
     private static ClockDto ToDto(Clock c) => new(
         c.Id, c.GameId, c.Name, c.SegmentCount, c.CurrentValue,
-        c.IsVisibleToPlayers, c.CreatedAt);
+        c.IsVisibleToPlayers, c.IsTemporary, c.CreatedAt);
 
     private async Task EnsureGmAsync(Guid gameId, string userId)
     {
@@ -29,7 +29,7 @@ public class ClockService(AppDbContext db) : IClockService
 
     public async Task<ClockDto> CreateClockAsync(
         Guid gameId, string userId, string name,
-        int segmentCount, int currentValue, bool isVisibleToPlayers)
+        int segmentCount, int currentValue, bool isVisibleToPlayers, bool isTemporary)
     {
         await EnsureGmAsync(gameId, userId);
         var clock = new Clock
@@ -40,6 +40,7 @@ public class ClockService(AppDbContext db) : IClockService
             SegmentCount = segmentCount,
             CurrentValue = Math.Clamp(currentValue, 0, segmentCount),
             IsVisibleToPlayers = isVisibleToPlayers,
+            IsTemporary = isTemporary,
             CreatedAt = DateTimeOffset.UtcNow,
         };
         db.Clocks.Add(clock);
@@ -49,7 +50,7 @@ public class ClockService(AppDbContext db) : IClockService
 
     public async Task<ClockUpdateResult> UpdateClockAsync(
         Guid gameId, Guid clockId, string userId,
-        string name, int segmentCount, int currentValue, bool isVisibleToPlayers)
+        string name, int segmentCount, int currentValue, bool isVisibleToPlayers, bool isTemporary)
     {
         await EnsureGmAsync(gameId, userId);
         var clock = await GetClockInGameAsync(gameId, clockId);
@@ -58,6 +59,7 @@ public class ClockService(AppDbContext db) : IClockService
         clock.SegmentCount = segmentCount;
         clock.CurrentValue = Math.Clamp(currentValue, 0, segmentCount);
         clock.IsVisibleToPlayers = isVisibleToPlayers;
+        clock.IsTemporary = isTemporary;
         await db.SaveChangesAsync();
         return new ClockUpdateResult(ToDto(clock), wasVisible);
     }
@@ -68,6 +70,18 @@ public class ClockService(AppDbContext db) : IClockService
         var clock = await GetClockInGameAsync(gameId, clockId);
         db.Clocks.Remove(clock);
         await db.SaveChangesAsync();
+    }
+
+    public async Task<IReadOnlyList<Guid>> DeleteTemporaryAsync(Guid gameId, string userId)
+    {
+        await EnsureGmAsync(gameId, userId);
+        var clocks = await db.Clocks
+            .Where(c => c.GameId == gameId && c.IsTemporary)
+            .ToListAsync();
+        var ids = clocks.Select(c => c.Id).ToList();
+        db.Clocks.RemoveRange(clocks);
+        await db.SaveChangesAsync();
+        return ids.AsReadOnly();
     }
 
     public async Task<ClockDto> IncrementAsync(Guid gameId, Guid clockId, string userId)

@@ -56,7 +56,7 @@ public class EntityService(AppDbContext db) : IEntityService
 
     private static IReadOnlyList<LinkedClockDto> MapClocks(IEnumerable<EntityClockLink> links)
         => links
-            .Select(l => new LinkedClockDto(l.Clock.Id, l.Clock.Name, l.Clock.CurrentValue, l.Clock.SegmentCount))
+            .Select(l => new LinkedClockDto(l.Clock.Id, l.Clock.Name, l.Clock.CurrentValue, l.Clock.SegmentCount, l.Clock.IsTemporary))
             .ToList()
             .AsReadOnly();
 

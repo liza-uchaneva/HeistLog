@@ -5,12 +5,24 @@ using HeistLog.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 
 namespace HeistLog.Api.Controllers;
 
-public record CreateClockRequest(string Name, int SegmentCount, int CurrentValue, bool IsVisibleToPlayers);
-public record UpdateClockRequest(string Name, int SegmentCount, int CurrentValue, bool IsVisibleToPlayers);
+public record CreateClockRequest(
+    [MaxLength(200)] string Name,
+    [Range(1, 12)] int SegmentCount,
+    [Range(0, 12)] int CurrentValue,
+    bool IsVisibleToPlayers,
+    bool IsTemporary);
+
+public record UpdateClockRequest(
+    [MaxLength(200)] string Name,
+    [Range(1, 12)] int SegmentCount,
+    [Range(0, 12)] int CurrentValue,
+    bool IsVisibleToPlayers,
+    bool IsTemporary);
 
 [ApiController]
 [Route("api/games/{gameId:guid}/clocks")]
@@ -39,7 +51,7 @@ public class ClocksController(IClockService clockService, IHubContext<GameHub> h
         {
             var dto = await clockService.CreateClockAsync(
                 gameId, UserId, request.Name, request.SegmentCount,
-                request.CurrentValue, request.IsVisibleToPlayers);
+                request.CurrentValue, request.IsVisibleToPlayers, request.IsTemporary);
 
             await hub.Clients.Group(GmGroup(gameId)).SendAsync("ClockAdded", dto);
             if (dto.IsVisibleToPlayers)
@@ -67,7 +79,7 @@ public class ClocksController(IClockService clockService, IHubContext<GameHub> h
         {
             var result = await clockService.UpdateClockAsync(
                 gameId, clockId, UserId, request.Name, request.SegmentCount,
-                request.CurrentValue, request.IsVisibleToPlayers);
+                request.CurrentValue, request.IsVisibleToPlayers, request.IsTemporary);
 
             var dto = result.Updated;
             await hub.Clients.Group(GmGroup(gameId)).SendAsync("ClockUpdated", dto);
@@ -92,6 +104,23 @@ public class ClocksController(IClockService clockService, IHubContext<GameHub> h
         }
         catch (UnauthorizedAccessException) { return Forbid(); }
         catch (KeyNotFoundException) { return NotFound(); }
+    }
+
+    [HttpDelete("temporary")]
+    public async Task<IActionResult> DeleteTemporary(Guid gameId)
+    {
+        try
+        {
+            var deletedIds = await clockService.DeleteTemporaryAsync(gameId, UserId);
+            foreach (var id in deletedIds)
+            {
+                await hub.Clients.Group(GmGroup(gameId)).SendAsync("ClockRemoved", id);
+                await hub.Clients.Group(PlayersGroup(gameId)).SendAsync("ClockRemoved", id);
+                await hub.Clients.Group(ObserversGroup(gameId)).SendAsync("ClockRemoved", id);
+            }
+            return NoContent();
+        }
+        catch (UnauthorizedAccessException) { return Forbid(); }
     }
 
     [HttpDelete("{clockId:guid}")]
