@@ -59,6 +59,7 @@ export function ClockList({ gameId, clocks, isGm }: ClockListProps) {
   function closeForm() {
     setShowCreate(false)
     setEditingId(null)
+    setForm(DEFAULT_FORM)
   }
 
   async function handleSubmit(e: React.FormEvent) {

@@ -38,7 +38,7 @@ const VISIBILITY_LABEL: Record<string, string> = {
 
 
 export function EntityCard({
-  entity, entityType, gameId, isGm, currentUserId, availableClocks,
+  entity, entityType, isGm, currentUserId, availableClocks,
   onUpdate, onDelete, onUploadImage, onDeleteImage, onToggleVisibility,
   onAddNote, onDeleteNote, onLinkClock, onUnlinkClock, onEditSave,
 }: EntityCardProps) {
