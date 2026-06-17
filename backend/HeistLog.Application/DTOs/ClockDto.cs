@@ -7,4 +7,5 @@ public record ClockDto(
     int SegmentCount,
     int CurrentValue,
     bool IsVisibleToPlayers,
+    bool IsTemporary,
     DateTimeOffset CreatedAt);

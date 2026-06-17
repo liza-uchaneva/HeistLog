@@ -10,5 +10,6 @@ public class Clock
     public int SegmentCount { get; set; }
     public int CurrentValue { get; set; }
     public bool IsVisibleToPlayers { get; set; }
+    public bool IsTemporary { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
