@@ -288,13 +288,14 @@ public class ClocksControllerTests(TestWebApplicationFactory factory)
     }
 
     [Fact]
-    public async Task CreateClock_DefaultIsTemporary_IsFalse()
+    public async Task CreateClock_WhenIsTemporaryOmitted_DefaultsToFalse()
     {
         var (gm, gameId) = await CreateGameAsGmAsync("clock-temporary-default@test.com");
 
+        // Omit isTemporary entirely — should default to false
         var resp = await gm.PostAsJsonAsync($"/api/games/{gameId}/clocks",
             new { name = "Permanent", segmentCount = 6, currentValue = 0,
-                  isVisibleToPlayers = true, isTemporary = false });
+                  isVisibleToPlayers = true });
 
         resp.StatusCode.Should().Be(HttpStatusCode.Created);
         var dto = await resp.Content.ReadFromJsonAsync<ClockDto>();
@@ -327,6 +328,7 @@ public class ClocksControllerTests(TestWebApplicationFactory factory)
             .Content.ReadFromJsonAsync<GameDetailDto>();
         detail!.Clocks.Should().HaveCount(1);
         detail.Clocks[0].Name.Should().Be("Permanent");
+        detail.Clocks[0].IsTemporary.Should().BeFalse();
     }
 
     [Fact]
@@ -354,5 +356,10 @@ public class ClocksControllerTests(TestWebApplicationFactory factory)
 
         var resp = await gm.DeleteAsync($"/api/games/{gameId}/clocks/temporary");
         resp.StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        var detail = await (await gm.GetAsync($"/api/games/{gameId}"))
+            .Content.ReadFromJsonAsync<GameDetailDto>();
+        detail!.Clocks.Should().HaveCount(1);
+        detail.Clocks[0].Name.Should().Be("Perm");
     }
 }
