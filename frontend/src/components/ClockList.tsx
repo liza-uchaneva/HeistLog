@@ -16,6 +16,7 @@ interface ClockFormState {
   segmentCount: number
   currentValue: number
   isVisibleToPlayers: boolean
+  isTemporary: boolean
 }
 
 const DEFAULT_FORM: ClockFormState = {
@@ -23,6 +24,7 @@ const DEFAULT_FORM: ClockFormState = {
   segmentCount: 6,
   currentValue: 0,
   isVisibleToPlayers: true,
+  isTemporary: false,
 }
 
 const SEGMENT_OPTIONS = [4, 6, 8, 10, 12]
@@ -34,6 +36,7 @@ export function ClockList({ gameId, clocks, isGm }: ClockListProps) {
   const [showCreate, setShowCreate] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [form, setForm] = useState<ClockFormState>(DEFAULT_FORM)
+  const [filter, setFilter] = useState<'all' | 'global' | 'temporary'>('all')
 
   function openCreate() {
     setEditingId(null)
@@ -49,6 +52,7 @@ export function ClockList({ gameId, clocks, isGm }: ClockListProps) {
       segmentCount: clock.segmentCount,
       currentValue: clock.currentValue,
       isVisibleToPlayers: clock.isVisibleToPlayers,
+      isTemporary: clock.isTemporary,
     })
   }
 
@@ -95,24 +99,64 @@ export function ClockList({ gameId, clocks, isGm }: ClockListProps) {
     )
   }
 
+  async function handleDeleteTemporary() {
+    if (!confirm('Delete all temporary clocks? This cannot be undone.')) return
+    await api.deleteTemporaryClocks(gameId)
+    queryClient.setQueryData<GameDetailDto>(gameQueryKey, (old) =>
+      old ? { ...old, clocks: old.clocks.filter((c) => !c.isTemporary) } : old
+    )
+  }
+
+  const filteredClocks = clocks.filter(c => {
+    if (filter === 'global') return !c.isTemporary
+    if (filter === 'temporary') return c.isTemporary
+    return true
+  })
+
   const maxCurrentValue = form.segmentCount
 
   return (
     <div className="bg-[#1a1a24] border border-[#2a2a35] rounded px-3 py-2.5">
-      <div className="text-[#6b6b7a] text-[10px] tracking-[1px] uppercase mb-2">
-        Clocks
+      <div className="flex items-center justify-between mb-1">
+        <div className="text-[#6b6b7a] text-[10px] tracking-[1px] uppercase">
+          Clocks
+        </div>
+        {isGm && clocks.some(c => c.isTemporary) && (
+          <button
+            onClick={handleDeleteTemporary}
+            className="text-[#c87070] text-[10px] hover:text-red-400 cursor-pointer"
+          >
+            Clean all temporary
+          </button>
+        )}
       </div>
 
-      {clocks.length === 0 && !showCreate && (
+      <div className="flex gap-1 text-[10px] mb-2">
+        {(['all', 'global', 'temporary'] as const).map(f => (
+          <button
+            key={f}
+            onClick={() => setFilter(f)}
+            className={`px-2 py-0.5 rounded capitalize cursor-pointer ${
+              filter === f
+                ? 'bg-[#2a2218] border border-[#3a3020] text-[#c8a96e]'
+                : 'text-[#6b6b7a] hover:text-[#a0a0b8]'
+            }`}
+          >
+            {f === 'global' ? 'Global' : f === 'temporary' ? 'Temporary' : 'All'}
+          </button>
+        ))}
+      </div>
+
+      {filteredClocks.length === 0 && !showCreate && (
         <div className="text-[#3a3a4a] text-[10px] text-center py-2">
           No clocks yet.
         </div>
       )}
 
       {/* Clock grid */}
-      {clocks.length > 0 && (
+      {filteredClocks.length > 0 && (
         <div className="flex flex-wrap gap-4 mb-2">
-          {clocks.map((clock) =>
+          {filteredClocks.map((clock) =>
             editingId === clock.id ? (
               <div key={clock.id} className="w-full">
                 <ClockForm
@@ -242,6 +286,17 @@ function ClockForm({ form, onChange, onSubmit, onCancel, maxCurrentValue, submit
           className="accent-[#c8a96e]"
         />
         <span className="text-[#a0a0b8] text-[10px]">Visible to players</span>
+      </label>
+
+      {/* Temporary */}
+      <label className="flex items-center gap-1.5 text-[10px] text-[#a0a0b8] cursor-pointer">
+        <input
+          type="checkbox"
+          checked={form.isTemporary}
+          onChange={e => onChange({ ...form, isTemporary: e.target.checked })}
+          className="cursor-pointer"
+        />
+        Temporary
       </label>
 
       {/* Actions */}
