@@ -103,6 +103,17 @@ export function GamePage() {
           ? { ...old, clocks: old.clocks.map((c) => (c.id === clock.id ? clock : c)) }
           : old
       )
+      const patchLinkedClock = <T extends { linkedClocks: { id: string; name: string; currentValue: number; segmentCount: number; isTemporary: boolean }[] }>(items: T[]): T[] =>
+        items.map(item => ({
+          ...item,
+          linkedClocks: item.linkedClocks.map(lc =>
+            lc.id === clock.id
+              ? { id: clock.id, name: clock.name, currentValue: clock.currentValue, segmentCount: clock.segmentCount, isTemporary: clock.isTemporary }
+              : lc
+          ),
+        }))
+      queryClient.setQueryData<PersonDto[]>(['people', id], (old = []) => patchLinkedClock(old))
+      queryClient.setQueryData<PlaceDto[]>(['places', id], (old = []) => patchLinkedClock(old))
     },
     onClockRemoved: (clockId) => {
       queryClient.setQueryData<GameDetailDto>(['game', id], (old) =>
