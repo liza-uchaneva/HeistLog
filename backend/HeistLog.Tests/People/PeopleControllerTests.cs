@@ -298,4 +298,41 @@ public class PeopleControllerTests(TestWebApplicationFactory factory)
         var dto = await resp.Content.ReadFromJsonAsync<PersonDto>();
         dto!.ImageUrl.Should().BeNull();
     }
+
+    [Fact]
+    public async Task GetPeople_PlayerDoesNotSeeLinkedHiddenClock()
+    {
+        var (gm, player, gameId) = await SetupGameAsync(
+            "people-linkclock-gm@test.com", "people-linkclock-p@test.com");
+
+        // Create a person
+        var personResp = await gm.PostAsJsonAsync($"/api/games/{gameId}/people",
+            new { name = "Marcus", description = (string?)null });
+        var person = await personResp.Content.ReadFromJsonAsync<PersonDto>();
+
+        // Create a visible clock and link it
+        var visClockResp = await gm.PostAsJsonAsync($"/api/games/{gameId}/clocks",
+            new { name = "VisiClock", segmentCount = 4, currentValue = 0,
+                  isVisibleToPlayers = true, isTemporary = false });
+        var visClock = await visClockResp.Content.ReadFromJsonAsync<ClockDto>();
+        await gm.PostAsync($"/api/games/{gameId}/people/{person!.Id}/clocks/{visClock!.Id}", null);
+
+        // Create a hidden clock and link it
+        var hidClockResp = await gm.PostAsJsonAsync($"/api/games/{gameId}/clocks",
+            new { name = "HidClock", segmentCount = 6, currentValue = 0,
+                  isVisibleToPlayers = false, isTemporary = false });
+        var hidClock = await hidClockResp.Content.ReadFromJsonAsync<ClockDto>();
+        await gm.PostAsync($"/api/games/{gameId}/people/{person.Id}/clocks/{hidClock!.Id}", null);
+
+        // GM sees both linked clocks
+        var gmPeople = await (await gm.GetAsync($"/api/games/{gameId}/people"))
+            .Content.ReadFromJsonAsync<PersonDto[]>();
+        gmPeople![0].LinkedClocks.Should().HaveCount(2);
+
+        // Player sees only the visible clock
+        var playerPeople = await (await player.GetAsync($"/api/games/{gameId}/people"))
+            .Content.ReadFromJsonAsync<PersonDto[]>();
+        playerPeople![0].LinkedClocks.Should().HaveCount(1);
+        playerPeople[0].LinkedClocks[0].Name.Should().Be("VisiClock");
+    }
 }

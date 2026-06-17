@@ -54,9 +54,11 @@ public class EntityService(AppDbContext db) : IEntityService
             .ToList()
             .AsReadOnly();
 
-    private static IReadOnlyList<LinkedClockDto> MapClocks(IEnumerable<EntityClockLink> links)
+    private static IReadOnlyList<LinkedClockDto> MapClocks(IEnumerable<EntityClockLink> links, bool isGm)
         => links
-            .Select(l => new LinkedClockDto(l.Clock.Id, l.Clock.Name, l.Clock.CurrentValue, l.Clock.SegmentCount, l.Clock.IsTemporary))
+            .Where(l => isGm || l.Clock.IsVisibleToPlayers)
+            .Select(l => new LinkedClockDto(
+                l.Clock.Id, l.Clock.Name, l.Clock.CurrentValue, l.Clock.SegmentCount, l.Clock.IsTemporary))
             .ToList()
             .AsReadOnly();
 
@@ -65,14 +67,14 @@ public class EntityService(AppDbContext db) : IEntityService
         e.ImagePath != null ? $"/{e.ImagePath}" : null,
         e.IsHiddenFromPlayers,
         FilterNotes(e.Notes, userId, isGm),
-        MapClocks(e.ClockLinks));
+        MapClocks(e.ClockLinks, isGm));
 
     private static PlaceDto ToPlaceDto(GameEntity e, string userId, bool isGm) => new(
         e.Id, e.Name, e.Description,
         e.ImagePath != null ? $"/{e.ImagePath}" : null,
         e.IsHiddenFromPlayers,
         FilterNotes(e.Notes, userId, isGm),
-        MapClocks(e.ClockLinks));
+        MapClocks(e.ClockLinks, isGm));
 
     private async Task UploadImageInternalAsync(
         Guid gameId, Guid entityId, Stream imageStream, string extension)
