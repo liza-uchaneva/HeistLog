@@ -270,4 +270,89 @@ public class ClocksControllerTests(TestWebApplicationFactory factory)
         detail!.Clocks.Should().HaveCount(1);
         detail.Clocks[0].Name.Should().Be("PublicClock");
     }
+
+    // ── IsTemporary ───────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task CreateClock_WithIsTemporaryTrue_ReturnsIsTemporaryTrue()
+    {
+        var (gm, gameId) = await CreateGameAsGmAsync("clock-temporary-create@test.com");
+
+        var resp = await gm.PostAsJsonAsync($"/api/games/{gameId}/clocks",
+            new { name = "Scene Clock", segmentCount = 4, currentValue = 0,
+                  isVisibleToPlayers = true, isTemporary = true });
+
+        resp.StatusCode.Should().Be(HttpStatusCode.Created);
+        var dto = await resp.Content.ReadFromJsonAsync<ClockDto>();
+        dto!.IsTemporary.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task CreateClock_DefaultIsTemporary_IsFalse()
+    {
+        var (gm, gameId) = await CreateGameAsGmAsync("clock-temporary-default@test.com");
+
+        var resp = await gm.PostAsJsonAsync($"/api/games/{gameId}/clocks",
+            new { name = "Permanent", segmentCount = 6, currentValue = 0,
+                  isVisibleToPlayers = true, isTemporary = false });
+
+        resp.StatusCode.Should().Be(HttpStatusCode.Created);
+        var dto = await resp.Content.ReadFromJsonAsync<ClockDto>();
+        dto!.IsTemporary.Should().BeFalse();
+    }
+
+    // ── DeleteTemporary ───────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task DeleteTemporary_AsGm_DeletesOnlyTemporaryClocks()
+    {
+        var (gm, gameId) = await CreateGameAsGmAsync("clock-del-temp-gm@test.com");
+
+        // Create one permanent and two temporary clocks
+        await gm.PostAsJsonAsync($"/api/games/{gameId}/clocks",
+            new { name = "Permanent", segmentCount = 4, currentValue = 0,
+                  isVisibleToPlayers = true, isTemporary = false });
+        await gm.PostAsJsonAsync($"/api/games/{gameId}/clocks",
+            new { name = "Temp1", segmentCount = 4, currentValue = 0,
+                  isVisibleToPlayers = true, isTemporary = true });
+        await gm.PostAsJsonAsync($"/api/games/{gameId}/clocks",
+            new { name = "Temp2", segmentCount = 6, currentValue = 0,
+                  isVisibleToPlayers = false, isTemporary = true });
+
+        var deleteResp = await gm.DeleteAsync($"/api/games/{gameId}/clocks/temporary");
+        deleteResp.StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        // Only the permanent clock remains
+        var detail = await (await gm.GetAsync($"/api/games/{gameId}"))
+            .Content.ReadFromJsonAsync<GameDetailDto>();
+        detail!.Clocks.Should().HaveCount(1);
+        detail.Clocks[0].Name.Should().Be("Permanent");
+    }
+
+    [Fact]
+    public async Task DeleteTemporary_AsPlayer_Returns403()
+    {
+        var (gm, gameId) = await CreateGameAsGmAsync("clock-del-temp-403-gm@test.com");
+
+        var inviteResp = await gm.PostAsJsonAsync($"/api/games/{gameId}/invites", new { });
+        var invite = await inviteResp.Content.ReadFromJsonAsync<PlayerInviteDto>();
+
+        var player = await factory.CreateAuthenticatedClientAsync("clock-del-temp-403-p@test.com");
+        await player.PostAsJsonAsync("/api/invites/consume", new { token = invite!.Token });
+
+        var resp = await player.DeleteAsync($"/api/games/{gameId}/clocks/temporary");
+        resp.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task DeleteTemporary_WhenNoneExist_Returns204()
+    {
+        var (gm, gameId) = await CreateGameAsGmAsync("clock-del-temp-empty@test.com");
+        await gm.PostAsJsonAsync($"/api/games/{gameId}/clocks",
+            new { name = "Perm", segmentCount = 4, currentValue = 0,
+                  isVisibleToPlayers = true, isTemporary = false });
+
+        var resp = await gm.DeleteAsync($"/api/games/{gameId}/clocks/temporary");
+        resp.StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
 }
