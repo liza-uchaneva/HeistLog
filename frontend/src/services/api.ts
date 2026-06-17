@@ -54,6 +54,7 @@ export interface ClockDto {
   segmentCount: number
   currentValue: number
   isVisibleToPlayers: boolean
+  isTemporary: boolean
   createdAt: string
 }
 
@@ -71,6 +72,7 @@ export interface LinkedClockDto {
   name: string
   currentValue: number
   segmentCount: number
+  isTemporary: boolean
 }
 
 export interface PersonDto {
@@ -162,6 +164,7 @@ export const api = {
     segmentCount: number
     currentValue: number
     isVisibleToPlayers: boolean
+    isTemporary: boolean
   }) => fetchJson<ClockDto>(`/api/games/${gameId}/clocks`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -173,6 +176,7 @@ export const api = {
     segmentCount: number
     currentValue: number
     isVisibleToPlayers: boolean
+    isTemporary: boolean
   }) => fetchJson<ClockDto>(`/api/games/${gameId}/clocks/${clockId}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -187,6 +191,9 @@ export const api = {
 
   decrementClock: (gameId: string, clockId: string) =>
     fetchJson<ClockDto>(`/api/games/${gameId}/clocks/${clockId}/decrement`, { method: 'PATCH' }),
+
+  deleteTemporaryClocks: (gameId: string) =>
+    fetchJson<void>(`/api/games/${gameId}/clocks/temporary`, { method: 'DELETE' }),
 
   // People
   getPeople: (gameId: string) =>
