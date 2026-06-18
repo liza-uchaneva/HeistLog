@@ -116,12 +116,13 @@ public class GameService : IGameService
             .FirstOrDefaultAsync(gp => gp.UserId == userId && gp.GameId == gameId && gp.Role == GameRole.GM);
 
         if (participant == null) throw new UnauthorizedAccessException();
+        if (participant.Game == null) throw new KeyNotFoundException();
 
         participant.Game.Name = name;
         participant.Game.Description = description;
         await _db.SaveChangesAsync();
 
-        return (await GetGameAsync(userId, gameId))!;
+        return await GetGameAsync(userId, gameId) ?? throw new KeyNotFoundException();
     }
 
     public async Task DeleteGameAsync(string userId, Guid gameId)
