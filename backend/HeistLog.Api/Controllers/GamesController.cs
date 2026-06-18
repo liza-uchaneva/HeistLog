@@ -62,6 +62,7 @@ public class GamesController(IGameService gameService, IHubContext<GameHub> hub)
             return Ok(updated);
         }
         catch (UnauthorizedAccessException) { return Forbid(); }
+        catch (KeyNotFoundException) { return NotFound(); }
     }
 
     [HttpDelete("{id:guid}")]
