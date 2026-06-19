@@ -2,51 +2,62 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+  HeistLog colour palette — Blades in the Dark aesthetic
+  Charcoal black · gunmetal gray · desaturated navy · muted teal
+  Weathered brass · aged copper · sepia · foggy / gaslit atmosphere
+  Low saturation · dark gothic-Victorian · dramatic shadows
+
+  All values converted from the original hex swatches via the full
+  sRGB → linear-sRGB → XYZ-D65 → OKLab → OKLCH pipeline.
+  The hex originals are kept as comments for reference.
+*/
+
 :root {
   /* ── Surfaces ─────────────────────────────────────────────── */
-  --hl-bg:           oklch(6% 0.004 275);   /* #0d0d0f */
-  --hl-surface:      oklch(12% 0.012 275);  /* #1a1a24 */
-  --hl-inset:        oklch(9% 0.012 275);   /* #13131c */
-  --hl-raised:       oklch(15% 0.012 275);  /* #22222f */
+  --hl-bg:           oklch(16% 0.004 282);  /* #0d0d0f  charcoal black       */
+  --hl-surface:      oklch(22% 0.019 286);  /* #1a1a24  gunmetal card         */
+  --hl-inset:        oklch(19% 0.015 284);  /* #13131c  deep inset / input    */
+  --hl-raised:       oklch(26% 0.018 284);  /* #22222f  slightly raised hover */
 
   /* ── Borders ──────────────────────────────────────────────── */
-  --hl-border:       oklch(20% 0.012 275);  /* #2a2a35 */
-  --hl-border-mid:   oklch(28% 0.012 275);  /* #3a3a4a */
+  --hl-border:       oklch(29% 0.016 284);  /* #2a2a35  standard border       */
+  --hl-border-mid:   oklch(34% 0.014 282);  /* #3a3a4a  mid-weight border     */
 
   /* ── Text ─────────────────────────────────────────────────── */
-  --hl-text:         oklch(93% 0.007 275);  /* #e8e8f0 */
-  --hl-text-2:       oklch(68% 0.016 275);  /* #a0a0b8 */
-  --hl-text-3:       oklch(83% 0.010 275);  /* #c8c8d8 */
-  --hl-muted:        oklch(48% 0.011 275);  /* #6b6b7a */
-  --hl-subtle:       oklch(58% 0.018 275);  /* #8888a0 */
-  --hl-icon:         oklch(35% 0.011 275);  /* #4a4a5a */
+  --hl-text:         oklch(93% 0.006 280);  /* #e8e8f0  primary text          */
+  --hl-text-2:       oklch(71% 0.016 282);  /* #a0a0b8  secondary text        */
+  --hl-text-3:       oklch(84% 0.010 280);  /* #c8c8d8  tertiary / ghost text */
+  --hl-muted:        oklch(53% 0.012 282);  /* #6b6b7a  muted labels          */
+  --hl-subtle:       oklch(63% 0.018 282);  /* #8888a0  subtle text           */
+  --hl-icon:         oklch(41% 0.013 282);  /* #4a4a5a  muted icon            */
 
-  /* ── Gold accent ──────────────────────────────────────────── */
-  --hl-gold:         oklch(72% 0.096 75);   /* #c8a96e */
-  --hl-gold-light:   oklch(83% 0.085 75);   /* #e8c88e */
-  --hl-gold-mid:     oklch(77% 0.090 75);   /* #dbb97e */
-  --hl-gold-bg:      oklch(15% 0.020 75);   /* #2a2218 */
-  --hl-gold-border:  oklch(21% 0.024 75);   /* #3a3020 */
+  /* ── Weathered brass / aged copper accent ─────────────────── */
+  --hl-gold:         oklch(75% 0.085 82);   /* #c8a96e  weathered brass       */
+  --hl-gold-light:   oklch(85% 0.080 78);   /* #e8c88e  polished brass        */
+  --hl-gold-mid:     oklch(81% 0.082 80);   /* #dbb97e  aged copper           */
+  --hl-gold-bg:      oklch(26% 0.025 68);   /* #2a2218  sepia shadow          */
+  --hl-gold-border:  oklch(32% 0.030 72);   /* #3a3020  tarnished border      */
 
-  /* ── Red / danger ─────────────────────────────────────────── */
-  --hl-red:          oklch(62% 0.110 22);   /* #c87070 */
-  --hl-red-bg:       oklch(13% 0.025 22);   /* #2a1818 */
-  --hl-red-border:   oklch(18% 0.031 22);   /* #3a2020 */
+  /* ── Danger / blood red ───────────────────────────────────── */
+  --hl-red:          oklch(64% 0.112 21);   /* #c87070  muted red             */
+  --hl-red-bg:       oklch(23% 0.035 22);   /* #2a1818  dark red shadow       */
+  --hl-red-border:   oklch(27% 0.038 22);   /* #3a2020  red border            */
 
-  /* ── Blue accent (temporary clocks) ──────────────────────── */
-  --hl-blue:         oklch(64% 0.085 230);  /* #6e9ec8 */
+  /* ── Muted steel blue (temporary clocks) ─────────────────── */
+  --hl-blue:         oklch(68% 0.081 245);  /* #6e9ec8  foggy steel blue      */
 
-  /* ── Observer badge ───────────────────────────────────────── */
-  --hl-observer-bg:     oklch(13% 0.030 270);  /* #1a1a2e */
-  --hl-observer-text:   oklch(59% 0.040 270);  /* #8888c0 */
-  --hl-observer-border: oklch(27% 0.052 270);  /* #3a3a60 */
+  /* ── Observer badge (desaturated violet) ─────────────────── */
+  --hl-observer-bg:     oklch(23% 0.030 278);  /* #1a1a2e */
+  --hl-observer-text:   oklch(64% 0.045 278);  /* #8888c0 */
+  --hl-observer-border: oklch(36% 0.058 275);  /* #3a3a60 */
 
-  /* ── Entity card (personal notes) ────────────────────────── */
-  --hl-entity-bg:     oklch(12% 0.025 270);  /* #181828 */
-  --hl-entity-border: oklch(15% 0.038 270);  /* #20203a */
-  --hl-entity-hidden: oklch(18% 0.020 320);  /* #3a2a35 */
+  /* ── Entity card personal-notes tint ─────────────────────── */
+  --hl-entity-bg:     oklch(22% 0.028 278);  /* #181828 */
+  --hl-entity-border: oklch(26% 0.045 278);  /* #20203a */
+  --hl-entity-hidden: oklch(30% 0.022 320);  /* #3a2a35 */
 
   /* ── Discord ──────────────────────────────────────────────── */
-  --hl-discord:       oklch(55% 0.210 262);  /* #5865f2 */
-  --hl-discord-hover: oklch(46% 0.205 262);  /* #4752c4 */
+  --hl-discord:       oklch(58% 0.209 274);  /* #5865f2 */
+  --hl-discord-hover: oklch(49% 0.198 274);  /* #4752c4 */
 }
