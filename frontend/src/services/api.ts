@@ -127,6 +127,21 @@ export const api = {
   getGameAsObserver: (gameId: string, token: string) =>
     fetchJson<GameDetailDto>(`/api/games/${gameId}/observe?token=${encodeURIComponent(token)}`),
 
+  updateGame: (gameId: string, body: { name: string; description: string | null }) =>
+    fetchJson<GameDetailDto>(`/api/games/${gameId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+
+  deleteGame: (gameId: string) =>
+    fetchJson<void>(`/api/games/${gameId}`, { method: 'DELETE' }),
+
+  removeParticipant: (gameId: string, userId: string) =>
+    fetchJson<void>(`/api/games/${gameId}/participants/${userId}`, { method: 'DELETE' }),
+
+  leaveGame: (gameId: string) =>
+    fetchJson<void>(`/api/games/${gameId}/participants/me`, { method: 'DELETE' }),
+
   // GM tools
   generateInvite: (gameId: string) =>
     fetchJson<PlayerInviteDto>(`/api/games/${gameId}/invites`, { method: 'POST', body: '{}' }),
