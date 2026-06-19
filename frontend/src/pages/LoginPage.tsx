@@ -27,32 +27,32 @@ export function LoginPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#0d0d0f]">
-        <div className="text-[#6b6b7a] text-sm">Loading...</div>
+      <div className="min-h-screen flex items-center justify-center bg-hl-bg">
+        <div className="text-hl-muted text-sm">Loading...</div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#0d0d0f]">
+    <div className="min-h-screen flex items-center justify-center bg-hl-bg">
       <div className="w-full max-w-[280px] flex flex-col items-center gap-3 py-7">
         {/* Wordmark */}
         <div
-          className="text-[#c8a96e] text-2xl font-bold tracking-[3px] uppercase"
+          className="text-hl-gold text-2xl font-bold tracking-[3px] uppercase"
           style={{ fontFamily: "Georgia, serif" }}
         >
           HeistLog
         </div>
-        <div className="text-[#6b6b7a] text-[11px] tracking-[2px] uppercase">
+        <div className="text-hl-muted text-[11px] tracking-[2px] uppercase">
           Blades in the Dark
         </div>
 
         {/* Divider */}
-        <div className="w-full border-t border-[#2a2a35] my-1" />
+        <div className="w-full border-t border-hl-border my-1" />
 
         {/* Prompt */}
         {!isJoining && (
-          <div className="text-[#a0a0b8] text-xs text-center leading-relaxed">
+          <div className="text-hl-text-2 text-xs text-center leading-relaxed">
             Sign in to manage your games,
             <br />
             track clocks, and run heists.
@@ -60,12 +60,12 @@ export function LoginPage() {
         )}
         {/* Joining note */}
         {isJoining && (
-          <div className="w-full text-center text-[11px] text-[#a0a0b8]">
+          <div className="w-full text-center text-[11px] text-hl-text-2">
             Before you join, you need to authorize.
           </div>
         )}
         {/* Divider */}
-        <div className="w-full border-t border-[#2a2a35] my-0.5" />
+        <div className="w-full border-t border-hl-border my-0.5" />
 
         {/* Error */}
         {errorMessage && (
@@ -77,19 +77,19 @@ export function LoginPage() {
         {/* OAuth buttons */}
         <a
           href="/api/auth/login/google"
-          className="w-full text-center bg-[#1a1a24] border border-[#2a2a35] text-[#c8c8d8] py-2.5 rounded text-[13px] hover:bg-[#22222f] transition-colors"
+          className="w-full text-center bg-hl-surface border border-hl-border text-hl-text-3 py-2.5 rounded text-[13px] hover:bg-hl-raised transition-colors"
         >
           Continue with Google
         </a>
         <a
           href="/api/auth/login/discord"
-          className="w-full text-center bg-[#5865f2] text-white py-2.5 rounded text-[13px] font-medium hover:bg-[#4752c4] transition-colors"
+          className="w-full text-center bg-hl-discord text-white py-2.5 rounded text-[13px] font-medium hover:bg-hl-discord-hover transition-colors"
         >
           Continue with Discord
         </a>
 
         {/* Footer */}
-        <div className="text-[#3a3a4a] text-[10px] text-center mt-1">
+        <div className="text-hl-border-mid text-[10px] text-center mt-1">
           No password. No account setup.
         </div>
       </div>

@@ -12,8 +12,8 @@ function RoleBadge({ role }: { role: string }) {
     <span
       className={`text-[10px] px-1.5 py-0.5 rounded-full border ${
         isGm
-          ? 'bg-[#2a2218] text-[#c8a96e] border-[#3a3020]'
-          : 'bg-[#1a1a24] text-[#8888a0] border-[#2a2a35]'
+          ? 'bg-hl-gold-bg text-hl-gold border-hl-gold-border'
+          : 'bg-hl-surface text-hl-subtle border-hl-border'
       }`}
     >
       {role}
@@ -47,20 +47,20 @@ export function DashboardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0d0d0f]">
+    <div className="min-h-screen bg-hl-bg">
       {/* Top bar */}
-      <div className="bg-[#13131c] border-b border-[#2a2a35] px-4 py-2.5 flex justify-between items-center">
+      <div className="bg-hl-inset border-b border-hl-border px-4 py-2.5 flex justify-between items-center">
         <span
-          className="text-[#c8a96e] text-[13px] font-bold tracking-[2px]"
+          className="text-hl-gold text-[13px] font-bold tracking-[2px]"
           style={{ fontFamily: 'Georgia, serif' }}
         >
           HeistLog
         </span>
         <div className="flex items-center gap-3 text-[11px]">
-          <span className="text-[#6b6b7a]">{user?.displayName}</span>
+          <span className="text-hl-muted">{user?.displayName}</span>
           <button
             onClick={logout}
-            className="text-[#c8a96e] hover:text-[#e8c88e] transition-colors cursor-pointer"
+            className="text-hl-gold hover:text-hl-gold-light transition-colors cursor-pointer"
           >
             Sign out
           </button>
@@ -69,33 +69,33 @@ export function DashboardPage() {
 
       {/* Body */}
       <div className="p-4 max-w-lg mx-auto">
-        <div className="text-[#e8e8f0] text-sm font-semibold mb-3">Your Games</div>
+        <div className="text-hl-text text-sm font-semibold mb-3">Your Games</div>
 
         {isError && (
-          <div className="text-[#6b6b7a] text-xs mb-3">Could not load games.</div>
+          <div className="text-hl-muted text-xs mb-3">Could not load games.</div>
         )}
 
         {isLoading && (
-          <div className="text-[#6b6b7a] text-xs mb-3">Loading...</div>
+          <div className="text-hl-muted text-xs mb-3">Loading...</div>
         )}
 
         {/* Game list */}
         {games.length === 0 && !isLoading && !isError && (
-          <div className="text-[#6b6b7a] text-xs mb-3">No games yet. Create one below.</div>
+          <div className="text-hl-muted text-xs mb-3">No games yet. Create one below.</div>
         )}
 
         {games.map((game) => (
           <button
             key={game.id}
             onClick={() => navigate(`/game/${game.id}`)}
-            className="w-full text-left bg-[#1a1a24] border border-[#2a2a35] rounded px-3 py-2.5 mb-2 hover:border-[#3a3a4a] transition-colors"
+            className="w-full text-left bg-hl-surface border border-hl-border rounded px-3 py-2.5 mb-2 hover:border-hl-border-mid transition-colors"
           >
             <div className="flex justify-between items-center">
-              <span className="text-[#e8e8f0] text-[12px] font-medium">{game.name}</span>
+              <span className="text-hl-text text-[12px] font-medium">{game.name}</span>
               <RoleBadge role={game.role} />
             </div>
             {game.description && (
-              <div className="text-[#6b6b7a] text-[10px] mt-1">{game.description}</div>
+              <div className="text-hl-muted text-[10px] mt-1">{game.description}</div>
             )}
           </button>
         ))}
@@ -103,20 +103,20 @@ export function DashboardPage() {
         {/* Create game */}
         <form
           onSubmit={handleCreateGame}
-          className="border border-dashed border-[#2a2a35] rounded px-3 py-2.5 mt-2"
+          className="border border-dashed border-hl-border rounded px-3 py-2.5 mt-2"
         >
-          <div className="text-[#6b6b7a] text-[11px] mb-2">New game</div>
+          <div className="text-hl-muted text-[11px] mb-2">New game</div>
           <input
             type="text"
             value={newGameName}
             onChange={(e) => setNewGameName(e.target.value)}
             placeholder="Game name..."
-            className="w-full bg-[#13131c] border border-[#2a2a35] rounded text-[#c8c8d8] text-[11px] px-2 py-1.5 mb-2 placeholder-[#4a4a5a] outline-none focus:border-[#c8a96e]/40"
+            className="w-full bg-hl-inset border border-hl-border rounded text-hl-text-3 text-[11px] px-2 py-1.5 mb-2 placeholder-hl-icon outline-none focus:border-hl-gold/40"
           />
           <button
             type="submit"
             disabled={creating || !newGameName.trim()}
-            className="bg-[#c8a96e] text-[#0d0d0f] text-[11px] font-semibold px-3 py-1 rounded disabled:opacity-50 hover:bg-[#dbb97e] transition-colors"
+            className="bg-hl-gold text-hl-bg text-[11px] font-semibold px-3 py-1 rounded disabled:opacity-50 hover:bg-hl-gold-mid transition-colors"
           >
             {creating ? 'Creating...' : 'Create'}
           </button>

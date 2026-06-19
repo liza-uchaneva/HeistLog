@@ -105,15 +105,15 @@ export function EntityList({
   }
 
   return (
-    <div className="bg-[#1a1a24] border border-[#2a2a35] rounded px-3 py-2.5">
+    <div className="bg-hl-surface border border-hl-border rounded px-3 py-2.5">
       <div className="flex justify-between items-center mb-2">
-        <div className="text-[#6b6b7a] text-[10px] tracking-[1px] uppercase">
+        <div className="text-hl-muted text-[10px] tracking-[1px] uppercase">
           {label}s
         </div>
         {isGm && !showCreate && (
           <button
             onClick={() => setShowCreate(true)}
-            className="text-[#c8a96e] text-[10px] hover:underline cursor-pointer"
+            className="text-hl-gold text-[10px] hover:underline cursor-pointer"
           >
             ⊕ Add {label}
           </button>
@@ -121,45 +121,45 @@ export function EntityList({
       </div>
 
       {entities.length === 0 && !showCreate && (
-        <div className="text-[#3a3a4a] text-[10px] text-center py-2">
+        <div className="text-hl-border-mid text-[10px] text-center py-2">
           No {label.toLowerCase()}s yet.
         </div>
       )}
 
       {/* Create form */}
       {showCreate && (
-        <form onSubmit={handleCreate} className="flex flex-col gap-2 bg-[#13131c] border border-[#2a2a35] rounded px-3 py-2.5 mb-2">
+        <form onSubmit={handleCreate} className="flex flex-col gap-2 bg-hl-inset border border-hl-border rounded px-3 py-2.5 mb-2">
           <div className="flex flex-col gap-0.5">
-            <label className="text-[#6b6b7a] text-[9px] uppercase tracking-[1px]">Name</label>
+            <label className="text-hl-muted text-[9px] uppercase tracking-[1px]">Name</label>
             <input
               type="text"
               value={createName}
               onChange={e => setCreateName(e.target.value)}
               required
               autoFocus
-              className="bg-[#1a1a24] border border-[#2a2a35] rounded px-2 py-1 text-[#e8e8f0] text-[11px] outline-none focus:border-[#3a3a4a]"
+              className="bg-hl-surface border border-hl-border rounded px-2 py-1 text-hl-text text-[11px] outline-none focus:border-hl-border-mid"
             />
           </div>
           <div className="flex flex-col gap-0.5">
-            <label className="text-[#6b6b7a] text-[9px] uppercase tracking-[1px]">Description (optional)</label>
+            <label className="text-hl-muted text-[9px] uppercase tracking-[1px]">Description (optional)</label>
             <input
               type="text"
               value={createDesc}
               onChange={e => setCreateDesc(e.target.value)}
-              className="bg-[#1a1a24] border border-[#2a2a35] rounded px-2 py-1 text-[#e8e8f0] text-[11px] outline-none focus:border-[#3a3a4a]"
+              className="bg-hl-surface border border-hl-border rounded px-2 py-1 text-hl-text text-[11px] outline-none focus:border-hl-border-mid"
             />
           </div>
           <div className="flex gap-2">
             <button
               type="submit"
-              className="bg-[#2a2218] border border-[#3a3020] text-[#c8a96e] text-[10px] px-3 py-1 rounded hover:bg-[#3a3020] cursor-pointer"
+              className="bg-hl-gold-bg border border-hl-gold-border text-hl-gold text-[10px] px-3 py-1 rounded hover:bg-hl-gold-border cursor-pointer"
             >
               Add {label}
             </button>
             <button
               type="button"
               onClick={() => setShowCreate(false)}
-              className="text-[#6b6b7a] text-[10px] hover:text-[#a0a0b8] cursor-pointer"
+              className="text-hl-muted text-[10px] hover:text-hl-text-2 cursor-pointer"
             >
               Cancel
             </button>

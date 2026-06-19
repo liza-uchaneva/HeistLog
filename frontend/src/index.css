@@ -1,3 +1,52 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+:root {
+  /* ── Surfaces ─────────────────────────────────────────────── */
+  --hl-bg:           oklch(6% 0.004 275);   /* #0d0d0f */
+  --hl-surface:      oklch(12% 0.012 275);  /* #1a1a24 */
+  --hl-inset:        oklch(9% 0.012 275);   /* #13131c */
+  --hl-raised:       oklch(15% 0.012 275);  /* #22222f */
+
+  /* ── Borders ──────────────────────────────────────────────── */
+  --hl-border:       oklch(20% 0.012 275);  /* #2a2a35 */
+  --hl-border-mid:   oklch(28% 0.012 275);  /* #3a3a4a */
+
+  /* ── Text ─────────────────────────────────────────────────── */
+  --hl-text:         oklch(93% 0.007 275);  /* #e8e8f0 */
+  --hl-text-2:       oklch(68% 0.016 275);  /* #a0a0b8 */
+  --hl-text-3:       oklch(83% 0.010 275);  /* #c8c8d8 */
+  --hl-muted:        oklch(48% 0.011 275);  /* #6b6b7a */
+  --hl-subtle:       oklch(58% 0.018 275);  /* #8888a0 */
+  --hl-icon:         oklch(35% 0.011 275);  /* #4a4a5a */
+
+  /* ── Gold accent ──────────────────────────────────────────── */
+  --hl-gold:         oklch(72% 0.096 75);   /* #c8a96e */
+  --hl-gold-light:   oklch(83% 0.085 75);   /* #e8c88e */
+  --hl-gold-mid:     oklch(77% 0.090 75);   /* #dbb97e */
+  --hl-gold-bg:      oklch(15% 0.020 75);   /* #2a2218 */
+  --hl-gold-border:  oklch(21% 0.024 75);   /* #3a3020 */
+
+  /* ── Red / danger ─────────────────────────────────────────── */
+  --hl-red:          oklch(62% 0.110 22);   /* #c87070 */
+  --hl-red-bg:       oklch(13% 0.025 22);   /* #2a1818 */
+  --hl-red-border:   oklch(18% 0.031 22);   /* #3a2020 */
+
+  /* ── Blue accent (temporary clocks) ──────────────────────── */
+  --hl-blue:         oklch(64% 0.085 230);  /* #6e9ec8 */
+
+  /* ── Observer badge ───────────────────────────────────────── */
+  --hl-observer-bg:     oklch(13% 0.030 270);  /* #1a1a2e */
+  --hl-observer-text:   oklch(59% 0.040 270);  /* #8888c0 */
+  --hl-observer-border: oklch(27% 0.052 270);  /* #3a3a60 */
+
+  /* ── Entity card (personal notes) ────────────────────────── */
+  --hl-entity-bg:     oklch(12% 0.025 270);  /* #181828 */
+  --hl-entity-border: oklch(15% 0.038 270);  /* #20203a */
+  --hl-entity-hidden: oklch(18% 0.020 320);  /* #3a2a35 */
+
+  /* ── Discord ──────────────────────────────────────────────── */
+  --hl-discord:       oklch(55% 0.210 262);  /* #5865f2 */
+  --hl-discord-hover: oklch(46% 0.205 262);  /* #4752c4 */
+}

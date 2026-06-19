@@ -19,8 +19,8 @@ function RoleBadge({ role }: { role: string }) {
   return (
     <span className={`text-[10px] px-1.5 py-0.5 rounded-full border shrink-0 ${
       isGm
-        ? 'bg-[#2a2218] text-[#c8a96e] border-[#3a3020]'
-        : 'bg-[#1a1a24] text-[#8888a0] border-[#2a2a35]'
+        ? 'bg-hl-gold-bg text-hl-gold border-hl-gold-border'
+        : 'bg-hl-surface text-hl-subtle border-hl-border'
     }`}>
       {role}
     </span>
@@ -109,15 +109,15 @@ export function GameSettingsModal({
       onClick={onClose}
     >
       <div
-        className="bg-[#1a1a24] border border-[#2a2a35] rounded-lg w-full max-w-sm mx-4"
+        className="bg-hl-surface border border-hl-border rounded-lg w-full max-w-sm mx-4"
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-[#2a2a35]">
-          <span className="text-[#e8e8f0] text-[13px] font-medium">Game Settings</span>
+        <div className="flex items-center justify-between px-4 py-3 border-b border-hl-border">
+          <span className="text-hl-text text-[13px] font-medium">Game Settings</span>
           <button
             onClick={onClose}
-            className="text-[#6b6b7a] hover:text-[#e8e8f0] text-[16px] leading-none cursor-pointer transition-colors"
+            className="text-hl-muted hover:text-hl-text text-[16px] leading-none cursor-pointer transition-colors"
           >
             ✕
           </button>
@@ -128,26 +128,26 @@ export function GameSettingsModal({
             <>
               {/* Edit game */}
               <div>
-                <div className="text-[#6b6b7a] text-[9px] tracking-[1px] uppercase mb-2">Edit game</div>
+                <div className="text-hl-muted text-[9px] tracking-[1px] uppercase mb-2">Edit game</div>
                 <div className="flex flex-col gap-2">
                   <input
                     value={editName}
                     onChange={e => setEditName(e.target.value)}
                     maxLength={200}
                     placeholder="Game name"
-                    className="bg-[#13131c] border border-[#2a2a35] rounded text-[#e8e8f0] text-[12px] px-2 py-1.5 outline-none focus:border-[#3a3a4a]"
+                    className="bg-hl-inset border border-hl-border rounded text-hl-text text-[12px] px-2 py-1.5 outline-none focus:border-hl-border-mid"
                   />
                   <textarea
                     value={editDescription}
                     onChange={e => setEditDescription(e.target.value)}
                     placeholder="Description (optional)"
                     rows={5}
-                    className="bg-[#13131c] border border-[#2a2a35] rounded text-[#e8e8f0] text-[12px] px-2 py-1.5 outline-none focus:border-[#3a3a4a] resize-none"
+                    className="bg-hl-inset border border-hl-border rounded text-hl-text text-[12px] px-2 py-1.5 outline-none focus:border-hl-border-mid resize-none"
                   />
                   <button
                     onClick={handleSave}
                     disabled={saving || !editName.trim()}
-                    className="self-end bg-[#2a2218] border border-[#3a3020] text-[#c8a96e] text-[11px] px-3 py-1 rounded hover:bg-[#3a3020] disabled:opacity-50 cursor-pointer"
+                    className="self-end bg-hl-gold-bg border border-hl-gold-border text-hl-gold text-[11px] px-3 py-1 rounded hover:bg-hl-gold-border disabled:opacity-50 cursor-pointer"
                   >
                     {saving ? 'Saving…' : 'Save'}
                   </button>
@@ -156,18 +156,18 @@ export function GameSettingsModal({
 
               {/* Players */}
               <div>
-                <div className="text-[#6b6b7a] text-[9px] tracking-[1px] uppercase mb-2">Players</div>
+                <div className="text-hl-muted text-[9px] tracking-[1px] uppercase mb-2">Players</div>
                 <div className="flex flex-col gap-1.5">
                   {game.participants.map(p => (
                     <div key={p.userId} className="flex items-center justify-between gap-2">
-                      <span className="text-[#e8e8f0] text-[11px] truncate">{p.displayName}</span>
+                      <span className="text-hl-text text-[11px] truncate">{p.displayName}</span>
                       <div className="flex items-center gap-1.5 shrink-0">
                         <RoleBadge role={p.role} />
                         {p.userId !== currentUserId && (
                           <button
                             onClick={() => handleRemovePlayer(p.userId, p.displayName)}
                             disabled={working}
-                            className="text-[#3a3a4a] hover:text-[#c87070] text-[12px] leading-none disabled:opacity-50 cursor-pointer transition-colors"
+                            className="text-hl-border-mid hover:text-hl-red text-[12px] leading-none disabled:opacity-50 cursor-pointer transition-colors"
                             title={`Remove ${p.displayName}`}
                           >
                             ✕
@@ -180,11 +180,11 @@ export function GameSettingsModal({
               </div>
 
               {/* Danger zone */}
-              <div className="border-t border-[#2a2a35] pt-3">
+              <div className="border-t border-hl-border pt-3">
                 <button
                   onClick={handleDeleteGame}
                   disabled={working}
-                  className="text-[#c87070] text-[11px] hover:text-red-400 disabled:opacity-50 cursor-pointer transition-colors"
+                  className="text-hl-red text-[11px] hover:text-red-400 disabled:opacity-50 cursor-pointer transition-colors"
                 >
                   Delete game
                 </button>
@@ -194,11 +194,11 @@ export function GameSettingsModal({
             <>
               {/* Players — read only */}
               <div>
-                <div className="text-[#6b6b7a] text-[9px] tracking-[1px] uppercase mb-2">Players</div>
+                <div className="text-hl-muted text-[9px] tracking-[1px] uppercase mb-2">Players</div>
                 <div className="flex flex-col gap-1.5">
                   {game.participants.map(p => (
                     <div key={p.userId} className="flex items-center justify-between gap-2">
-                      <span className="text-[#e8e8f0] text-[11px] truncate">{p.displayName}</span>
+                      <span className="text-hl-text text-[11px] truncate">{p.displayName}</span>
                       <RoleBadge role={p.role} />
                     </div>
                   ))}
@@ -206,11 +206,11 @@ export function GameSettingsModal({
               </div>
 
               {/* Leave game */}
-              <div className="border-t border-[#2a2a35] pt-3">
+              <div className="border-t border-hl-border pt-3">
                 <button
                   onClick={handleLeaveGame}
                   disabled={working}
-                  className="text-[#c87070] text-[11px] hover:text-red-400 disabled:opacity-50 cursor-pointer transition-colors"
+                  className="text-hl-red text-[11px] hover:text-red-400 disabled:opacity-50 cursor-pointer transition-colors"
                 >
                   Leave game
                 </button>
@@ -219,7 +219,7 @@ export function GameSettingsModal({
           )}
 
           {error && (
-            <div className="text-[#c87070] text-[10px] text-center">{error}</div>
+            <div className="text-hl-red text-[10px] text-center">{error}</div>
           )}
         </div>
       </div>

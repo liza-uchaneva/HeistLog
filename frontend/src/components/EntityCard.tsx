@@ -26,9 +26,9 @@ interface EntityCardProps {
 }
 
 const VISIBILITY_TINT: Record<string, string> = {
-  Public: 'bg-[#1a1a24] border-[#2a2a35]',
-  GmOnly: 'bg-[#2a1818] border-[#3a2020]',
-  Personal: 'bg-[#181828] border-[#20203a]',
+  Public: 'bg-hl-surface border-hl-border',
+  GmOnly: 'bg-hl-red-bg border-hl-red-border',
+  Personal: 'bg-hl-entity-bg border-hl-entity-border',
 }
 
 const VISIBILITY_LABEL: Record<string, string> = {
@@ -89,12 +89,12 @@ export function EntityCard({
 
   const isHidden = entity.isHiddenFromPlayers
   const cardBorder = isHidden
-    ? 'border border-dashed border-[#3a2a35] opacity-70'
-    : 'border border-[#2a2a35]'
+    ? 'border border-dashed border-hl-entity-hidden opacity-70'
+    : 'border border-hl-border'
 
   return (
     <>
-      <div className={`rounded ${cardBorder} bg-[#1a1a24]`}>
+      <div className={`rounded ${cardBorder} bg-hl-surface`}>
         {/* collapsed header */}
         <div
           className="flex items-start gap-2.5 px-3 py-2.5 cursor-pointer"
@@ -110,11 +110,11 @@ export function EntityCard({
             {entity.imageUrl ? (
               <img src={entity.imageUrl} alt={entity.name} className="w-full h-full object-cover object-top rounded" />
             ) : isGm ? (
-              <div className="w-full h-full border border-dashed border-[#3a3a4a] rounded flex items-center justify-center text-[#3a3a4a] text-lg hover:border-[#c8a96e] hover:text-[#c8a96e] transition-colors">
+              <div className="w-full h-full border border-dashed border-hl-border-mid rounded flex items-center justify-center text-hl-border-mid text-lg hover:border-hl-gold hover:text-hl-gold transition-colors">
                 +
               </div>
             ) : (
-              <div className="w-full h-full bg-[#13131c] rounded flex items-center justify-center text-[#3a3a4a] text-xs">
+              <div className="w-full h-full bg-hl-inset rounded flex items-center justify-center text-hl-border-mid text-xs">
                 ◯
               </div>
             )}
@@ -123,24 +123,24 @@ export function EntityCard({
           {/* Text area */}
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2">
-              <span className="text-[#e8e8f0] text-[12px] font-medium truncate">{entity.name}</span>
+              <span className="text-hl-text text-[12px] font-medium truncate">{entity.name}</span>
               {isHidden && (
-                <span className="text-[9px] px-1 py-0.5 bg-[#2a1818] border border-[#3a2020] text-[#c87070] rounded">
+                <span className="text-[9px] px-1 py-0.5 bg-hl-red-bg border border-hl-red-border text-hl-red rounded">
                   hidden
                 </span>
               )}
             </div>
             {entity.description && (
-              <div className="text-[#6b6b7a] text-[10px] truncate mt-0.5">{entity.description}</div>
+              <div className="text-hl-muted text-[10px] truncate mt-0.5">{entity.description}</div>
             )}
             <div className="flex flex-wrap gap-1 mt-1">
               {entity.linkedClocks.map(lc => (
-                <span key={lc.id} className="inline-flex items-center gap-1 bg-[#13131c] border border-[#2a2a35] rounded px-1.5 py-0.5 text-[10px] text-[#a0a0b8]">
+                <span key={lc.id} className="inline-flex items-center gap-1 bg-hl-inset border border-hl-border rounded px-1.5 py-0.5 text-[10px] text-hl-text-2">
                   <ClockFace
                     segmentCount={lc.segmentCount}
                     currentValue={lc.currentValue}
                     size={14}
-                    color={lc.isTemporary ? '#6e9ec8' : '#c8a96e'}
+                    color={lc.isTemporary ? 'var(--hl-blue)' : 'var(--hl-gold)'}
                   />
                   {lc.name} {lc.currentValue}/{lc.segmentCount}
                 </span>
@@ -149,7 +149,7 @@ export function EntityCard({
           </div>
 
           {/* Note count + chevron */}
-          <div className="flex items-center gap-2 shrink-0 text-[10px] text-[#6b6b7a]">
+          <div className="flex items-center gap-2 shrink-0 text-[10px] text-hl-muted">
             {entity.notes.length > 0 && <span>{entity.notes.length} notes</span>}
             <span>{expanded ? '▲' : '▼'}</span>
           </div>
@@ -157,25 +157,25 @@ export function EntityCard({
 
         {/* expanded body */}
         {expanded && (
-          <div className="border-t border-[#2a2a35] px-3 py-2.5 flex flex-col gap-3">
+          <div className="border-t border-hl-border px-3 py-2.5 flex flex-col gap-3">
             {/* GM action bar */}
             {isGm && !editing && (
               <div className="flex gap-2 text-[10px]">
                 <button
                   onClick={() => { setEditName(entity.name); setEditDesc(entity.description ?? ''); setEditing(true) }}
-                  className="text-[#a0a0b8] hover:text-[#e8e8f0] transition-colors cursor-pointer"
+                  className="text-hl-text-2 hover:text-hl-text transition-colors cursor-pointer"
                 >
                   Edit
                 </button>
                 <button
                   onClick={handleToggleVisibility}
-                  className="text-[#a0a0b8] hover:text-[#e8e8f0] transition-colors cursor-pointer"
+                  className="text-hl-text-2 hover:text-hl-text transition-colors cursor-pointer"
                 >
                   {isHidden ? 'Show' : 'Hide'}
                 </button>
                 <button
                   onClick={() => { if (confirm(`Delete this ${entityType}?`)) onDelete() }}
-                  className="text-[#a0a0b8] hover:text-red-400 transition-colors cursor-pointer"
+                  className="text-hl-text-2 hover:text-red-400 transition-colors cursor-pointer"
                 >
                   Delete
                 </button>
@@ -184,37 +184,37 @@ export function EntityCard({
 
             {/* Edit form */}
             {editing && (
-              <form onSubmit={handleEditSave} className="flex flex-col gap-2 bg-[#13131c] border border-[#2a2a35] rounded px-3 py-2.5">
+              <form onSubmit={handleEditSave} className="flex flex-col gap-2 bg-hl-inset border border-hl-border rounded px-3 py-2.5">
                 <div className="flex flex-col gap-0.5">
-                  <label className="text-[#6b6b7a] text-[9px] uppercase tracking-[1px]">Name</label>
+                  <label className="text-hl-muted text-[9px] uppercase tracking-[1px]">Name</label>
                   <input
                     type="text"
                     value={editName}
                     onChange={e => setEditName(e.target.value)}
                     required
-                    className="bg-[#1a1a24] border border-[#2a2a35] rounded px-2 py-1 text-[#e8e8f0] text-[11px] outline-none focus:border-[#3a3a4a]"
+                    className="bg-hl-surface border border-hl-border rounded px-2 py-1 text-hl-text text-[11px] outline-none focus:border-hl-border-mid"
                   />
                 </div>
                 <div className="flex flex-col gap-0.5">
-                  <label className="text-[#6b6b7a] text-[9px] uppercase tracking-[1px]">Description</label>
+                  <label className="text-hl-muted text-[9px] uppercase tracking-[1px]">Description</label>
                   <textarea
                     value={editDesc}
                     onChange={e => setEditDesc(e.target.value)}
                     rows={3}
-                    className="bg-[#1a1a24] border border-[#2a2a35] rounded px-2 py-1 text-[#e8e8f0] text-[11px] outline-none focus:border-[#3a3a4a] resize-none"
+                    className="bg-hl-surface border border-hl-border rounded px-2 py-1 text-hl-text text-[11px] outline-none focus:border-hl-border-mid resize-none"
                   />
                 </div>
                 <div className="flex gap-2">
                   <button
                     type="submit"
-                    className="bg-[#2a2218] border border-[#3a3020] text-[#c8a96e] text-[10px] px-3 py-1 rounded hover:bg-[#3a3020] cursor-pointer"
+                    className="bg-hl-gold-bg border border-hl-gold-border text-hl-gold text-[10px] px-3 py-1 rounded hover:bg-hl-gold-border cursor-pointer"
                   >
                     Save
                   </button>
                   <button
                     type="button"
                     onClick={() => setEditing(false)}
-                    className="text-[#6b6b7a] text-[10px] hover:text-[#a0a0b8] cursor-pointer"
+                    className="text-hl-muted text-[10px] hover:text-hl-text-2 cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -224,26 +224,26 @@ export function EntityCard({
 
             {/* Full description (when not editing) */}
             {!editing && entity.description && (
-              <div className="text-[#a0a0b8] text-[11px] leading-relaxed">{entity.description}</div>
+              <div className="text-hl-text-2 text-[11px] leading-relaxed">{entity.description}</div>
             )}
 
             {/* Linked clocks */}
             <div>
-              <div className="text-[#6b6b7a] text-[9px] uppercase tracking-[1px] mb-1.5">Linked Clocks</div>
+              <div className="text-hl-muted text-[9px] uppercase tracking-[1px] mb-1.5">Linked Clocks</div>
               <div className="flex flex-wrap gap-1.5">
                 {entity.linkedClocks.map(lc => (
-                  <div key={lc.id} className="flex flex-col items-center gap-1 bg-[#13131c] border border-[#2a2a35] rounded px-2 py-1.5">
+                  <div key={lc.id} className="flex flex-col items-center gap-1 bg-hl-inset border border-hl-border rounded px-2 py-1.5">
                     <ClockFace
                       segmentCount={lc.segmentCount}
                       currentValue={lc.currentValue}
                       size={48}
-                      color={lc.isTemporary ? '#6e9ec8' : '#c8a96e'}
+                      color={lc.isTemporary ? 'var(--hl-blue)' : 'var(--hl-gold)'}
                     />
-                    <span className="text-[#a0a0b8] text-[9px]">{lc.name} {lc.currentValue}/{lc.segmentCount}</span>
+                    <span className="text-hl-text-2 text-[9px]">{lc.name} {lc.currentValue}/{lc.segmentCount}</span>
                     {isGm && (
                       <button
                         onClick={() => handleUnlinkClock(lc.id)}
-                        className="text-[#3a3a4a] hover:text-red-400 text-[9px] cursor-pointer"
+                        className="text-hl-border-mid hover:text-red-400 text-[9px] cursor-pointer"
                       >
                         ✕
                       </button>
@@ -253,7 +253,7 @@ export function EntityCard({
                 {isGm && !showLinkPicker && unlinkedClocks.length > 0 && (
                   <button
                     onClick={() => setShowLinkPicker(true)}
-                    className="text-[#c8a96e] text-[10px] hover:underline cursor-pointer"
+                    className="text-hl-gold text-[10px] hover:underline cursor-pointer"
                   >
                     + Link Clock
                   </button>
@@ -264,14 +264,14 @@ export function EntityCard({
                       <button
                         key={c.id}
                         onClick={() => handleLinkClock(c.id)}
-                        className="bg-[#13131c] border border-[#2a2a35] text-[#a0a0b8] text-[10px] px-2 py-0.5 rounded hover:border-[#c8a96e] hover:text-[#c8a96e] cursor-pointer"
+                        className="bg-hl-inset border border-hl-border text-hl-text-2 text-[10px] px-2 py-0.5 rounded hover:border-hl-gold hover:text-hl-gold cursor-pointer"
                       >
                         {c.name}
                       </button>
                     ))}
                     <button
                       onClick={() => setShowLinkPicker(false)}
-                      className="text-[#6b6b7a] text-[10px] hover:text-[#a0a0b8] cursor-pointer"
+                      className="text-hl-muted text-[10px] hover:text-hl-text-2 cursor-pointer"
                     >
                       Cancel
                     </button>
@@ -282,9 +282,9 @@ export function EntityCard({
 
             {/* Notes */}
             <div>
-              <div className="text-[#6b6b7a] text-[9px] uppercase tracking-[1px] mb-1.5">Notes</div>
+              <div className="text-hl-muted text-[9px] uppercase tracking-[1px] mb-1.5">Notes</div>
               {entity.notes.length === 0 && (
-                <div className="text-[#3a3a4a] text-[10px]">No notes yet.</div>
+                <div className="text-hl-border-mid text-[10px]">No notes yet.</div>
               )}
               <div className="flex flex-col gap-1.5">
                 {entity.notes.map(note => (
@@ -294,15 +294,15 @@ export function EntityCard({
                   >
                     <div className="flex justify-between items-start gap-2">
                       <div className="flex-1">
-                        <div className="text-[9px] text-[#6b6b7a] mb-0.5">
+                        <div className="text-[9px] text-hl-muted mb-0.5">
                           {VISIBILITY_LABEL[note.visibility] ?? note.visibility} · {note.authorDisplayName}
                         </div>
-                        <div className="text-[#e8e8f0] text-[11px] leading-relaxed">{note.content}</div>
+                        <div className="text-hl-text text-[11px] leading-relaxed">{note.content}</div>
                       </div>
                       {(note.authorId === currentUserId || (isGm && note.visibility === 'GmOnly')) && (
                         <button
                           onClick={() => onDeleteNote(note.id)}
-                          className="text-[#3a3a4a] hover:text-red-400 text-[10px] shrink-0 cursor-pointer"
+                          className="text-hl-border-mid hover:text-red-400 text-[10px] shrink-0 cursor-pointer"
                         >
                           ✕
                         </button>
@@ -319,12 +319,12 @@ export function EntityCard({
                   value={noteContent}
                   onChange={e => setNoteContent(e.target.value)}
                   placeholder="Add a note…"
-                  className="flex-1 bg-[#13131c] border border-[#2a2a35] rounded px-2 py-1 text-[#e8e8f0] text-[10px] outline-none focus:border-[#3a3a4a] placeholder-[#3a3a4a]"
+                  className="flex-1 bg-hl-inset border border-hl-border rounded px-2 py-1 text-hl-text text-[10px] outline-none focus:border-hl-border-mid placeholder-hl-border-mid"
                 />
                 <select
                   value={noteVisibility}
                   onChange={e => setNoteVisibility(e.target.value as 'Public' | 'GmOnly' | 'Personal')}
-                  className="bg-[#13131c] border border-[#2a2a35] rounded px-1.5 py-1 text-[#a0a0b8] text-[10px] outline-none"
+                  className="bg-hl-inset border border-hl-border rounded px-1.5 py-1 text-hl-text-2 text-[10px] outline-none"
                 >
                   <option value="Public">Public</option>
                   {isGm && <option value="GmOnly">GM only</option>}
@@ -332,7 +332,7 @@ export function EntityCard({
                 </select>
                 <button
                   type="submit"
-                  className="bg-[#2a2218] border border-[#3a3020] text-[#c8a96e] text-[10px] px-2.5 py-1 rounded hover:bg-[#3a3020] cursor-pointer"
+                  className="bg-hl-gold-bg border border-hl-gold-border text-hl-gold text-[10px] px-2.5 py-1 rounded hover:bg-hl-gold-border cursor-pointer"
                 >
                   Add
                 </button>

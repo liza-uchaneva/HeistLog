@@ -50,46 +50,46 @@ export function ObservePage() {
   })
 
   return (
-    <div className="min-h-screen bg-[#0d0d0f]">
+    <div className="min-h-screen bg-hl-bg">
       {/* Top bar */}
-      <div className="bg-[#13131c] border-b border-[#2a2a35] px-4 py-2.5 flex justify-between items-center">
+      <div className="bg-hl-inset border-b border-hl-border px-4 py-2.5 flex justify-between items-center">
         <div className="flex items-center gap-2.5 text-[11px]">
           {game && (
             <>
-              <span className="text-[#e8e8f0] text-[12px] font-semibold">{game.name}</span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded-full border bg-[#1a1a2e] text-[#8888c0] border-[#3a3a60]">
+              <span className="text-hl-text text-[12px] font-semibold">{game.name}</span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded-full border bg-hl-observer-bg text-hl-observer-text border-hl-observer-border">
                 Observer
               </span>
             </>
           )}
         </div>
-        <div className="text-[#6b6b7a] text-[11px]">Read-only view</div>
+        <div className="text-hl-muted text-[11px]">Read-only view</div>
       </div>
 
       {/* Body */}
       <div className="p-3 max-w-lg mx-auto flex flex-col gap-2.5">
         {!isLoading && rawToken === null && (
-          <div className="text-[#6b6b7a] text-xs p-4">
+          <div className="text-hl-muted text-xs p-4">
             This link is invalid or has been revoked.
           </div>
         )}
 
         {isLoading && (
-          <div className="text-[#6b6b7a] text-xs p-4">Loading...</div>
+          <div className="text-hl-muted text-xs p-4">Loading...</div>
         )}
 
         {is403 && (
-          <div className="text-[#6b6b7a] text-xs p-4">
+          <div className="text-hl-muted text-xs p-4">
             This link is invalid or has been revoked.
           </div>
         )}
 
         {is404 && (
-          <div className="text-[#6b6b7a] text-xs p-4">Game not found.</div>
+          <div className="text-hl-muted text-xs p-4">Game not found.</div>
         )}
 
         {isError && !is403 && !is404 && (
-          <div className="text-[#6b6b7a] text-xs p-4">Something went wrong.</div>
+          <div className="text-hl-muted text-xs p-4">Something went wrong.</div>
         )}
 
         {game && (

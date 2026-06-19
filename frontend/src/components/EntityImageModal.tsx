@@ -41,15 +41,15 @@ export function EntityImageModal({
       onClick={onClose}
     >
       <div
-        className="bg-[#1a1a24] border border-[#2a2a35] rounded-lg overflow-hidden w-full max-w-md mx-4"
+        className="bg-hl-surface border border-hl-border rounded-lg overflow-hidden w-full max-w-md mx-4"
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-[#2a2a35]">
-          <span className="text-[#e8e8f0] text-[13px] font-medium">{entityName}</span>
+        <div className="flex items-center justify-between px-4 py-3 border-b border-hl-border">
+          <span className="text-hl-text text-[13px] font-medium">{entityName}</span>
           <button
             onClick={onClose}
-            className="text-[#6b6b7a] hover:text-[#e8e8f0] text-[16px] leading-none cursor-pointer transition-colors"
+            className="text-hl-muted hover:text-hl-text text-[16px] leading-none cursor-pointer transition-colors"
           >
             ✕
           </button>
@@ -66,13 +66,13 @@ export function EntityImageModal({
           ) : isGm ? (
             <div
               onClick={() => fileInputRef.current?.click()}
-              className="w-full h-48 border border-dashed border-[#3a3a4a] rounded flex flex-col items-center justify-center gap-2 cursor-pointer hover:border-[#c8a96e] hover:text-[#c8a96e] transition-colors text-[#3a3a4a]"
+              className="w-full h-48 border border-dashed border-hl-border-mid rounded flex flex-col items-center justify-center gap-2 cursor-pointer hover:border-hl-gold hover:text-hl-gold transition-colors text-hl-border-mid"
             >
               <span className="text-2xl">+</span>
               <span className="text-[11px]">Click to upload image</span>
             </div>
           ) : (
-            <div className="w-full h-48 bg-[#13131c] rounded flex items-center justify-center text-[#3a3a4a] text-2xl">
+            <div className="w-full h-48 bg-hl-inset rounded flex items-center justify-center text-hl-border-mid text-2xl">
               ◯
             </div>
           )}
@@ -83,21 +83,21 @@ export function EntityImageModal({
           <div className="flex gap-2 px-4 pb-4">
             <button
               onClick={() => fileInputRef.current?.click()}
-              className="flex-1 bg-[#2a2218] border border-[#3a3020] text-[#c8a96e] text-[11px] py-1.5 rounded hover:bg-[#3a3020] cursor-pointer"
+              className="flex-1 bg-hl-gold-bg border border-hl-gold-border text-hl-gold text-[11px] py-1.5 rounded hover:bg-hl-gold-border cursor-pointer"
             >
               {imageUrl ? 'Change image' : 'Upload image'}
             </button>
             {imageUrl && (
               <button
                 onClick={handleRemove}
-                className="bg-[#1a1a24] border border-[#2a2a35] text-[#c87070] text-[11px] px-3 py-1.5 rounded hover:text-red-400 cursor-pointer"
+                className="bg-hl-surface border border-hl-border text-hl-red text-[11px] px-3 py-1.5 rounded hover:text-red-400 cursor-pointer"
               >
                 Remove
               </button>
             )}
           </div>
         ) : (
-          <div className="px-4 pb-4 text-center text-[#3a3a4a] text-[9px]">
+          <div className="px-4 pb-4 text-center text-hl-border-mid text-[9px]">
             Press Esc to close
           </div>
         )}

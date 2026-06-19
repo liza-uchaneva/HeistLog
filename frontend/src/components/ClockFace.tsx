@@ -45,8 +45,8 @@ export function ClockFace({ segmentCount, currentValue, size, color }: ClockFace
           <path
             key={i}
             d={segmentPath(startDeg, endDeg)}
-            fill={filled ? color : '#1a1a24'}
-            stroke="#2a2a35"
+            fill={filled ? color : 'var(--hl-surface)'}
+            stroke="var(--hl-border)"
             strokeWidth="1"
           />
         )

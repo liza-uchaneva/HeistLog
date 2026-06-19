@@ -19,8 +19,8 @@ function RoleBadge({ role }: { role: string }) {
     <span
       className={`text-[10px] px-1.5 py-0.5 rounded-full border ${
         isGm
-          ? 'bg-[#2a2218] text-[#c8a96e] border-[#3a3020]'
-          : 'bg-[#1a1a24] text-[#8888a0] border-[#2a2a35]'
+          ? 'bg-hl-gold-bg text-hl-gold border-hl-gold-border'
+          : 'bg-hl-surface text-hl-subtle border-hl-border'
       }`}
     >
       {role}
@@ -40,16 +40,16 @@ function CopyableToken({ label, url }: { label: string; url: string }) {
 
   return (
     <div className="mt-2">
-      <div className="text-[#6b6b7a] text-[10px] mb-1">{label}</div>
+      <div className="text-hl-muted text-[10px] mb-1">{label}</div>
       <div className="flex gap-2 items-center">
         <input
           readOnly
           value={url}
-          className="flex-1 bg-[#0d0d0f] border border-[#2a2a35] rounded text-[#a0a0b8] text-[10px] px-2 py-1 outline-none"
+          className="flex-1 bg-hl-bg border border-hl-border rounded text-hl-text-2 text-[10px] px-2 py-1 outline-none"
         />
         <button
           onClick={handleCopy}
-          className="text-[#c8a96e] text-[10px] border border-[#3a3020] bg-[#2a2218] px-2 py-1 rounded hover:bg-[#3a3020] transition-colors"
+          className="text-hl-gold text-[10px] border border-hl-gold-border bg-hl-gold-bg px-2 py-1 rounded hover:bg-hl-gold-border transition-colors"
         >
           {copied ? 'Copied!' : 'Copy'}
         </button>
@@ -237,16 +237,16 @@ export function GamePage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0d0d0f]">
+    <div className="min-h-screen bg-hl-bg">
       {/* Top bar */}
-      <div className="bg-[#13131c] border-b border-[#2a2a35] px-4 py-2.5 flex justify-between items-center">
+      <div className="bg-hl-inset border-b border-hl-border px-4 py-2.5 flex justify-between items-center">
         <div className="flex items-center gap-2.5 text-[11px]">
           {game && (
             <>
-              <span className="text-[#e8e8f0] text-[12px] font-semibold">{game.name}</span>
+              <span className="text-hl-text text-[12px] font-semibold">{game.name}</span>
               <button
                 onClick={() => setShowSettings(true)}
-                className="text-[#4a4a5a] hover:text-[#a0a0b8] text-[18px] leading-none cursor-pointer transition-colors"
+                className="text-hl-icon hover:text-hl-text-2 text-[18px] leading-none cursor-pointer transition-colors"
                 title="Game settings"
               >
                 ⚙
@@ -256,12 +256,12 @@ export function GamePage() {
           )}
         </div>
         <div className="flex items-center gap-3 text-[11px]">
-          <Link to="/dashboard" className="text-[#6b6b7a] hover:text-[#a0a0b8] transition-colors cursor-pointer">
+          <Link to="/dashboard" className="text-hl-muted hover:text-hl-text-2 transition-colors cursor-pointer">
             {user?.displayName}
           </Link>
           <button
             onClick={logout}
-            className="text-[#c8a96e] hover:text-[#e8c88e] transition-colors cursor-pointer"
+            className="text-hl-gold hover:text-hl-gold-light transition-colors cursor-pointer"
           >
             Sign out
           </button>
@@ -271,37 +271,37 @@ export function GamePage() {
       {/* Body */}
       <div className="p-3 max-w-lg mx-auto flex flex-col gap-2.5">
         {isLoading && (
-          <div className="text-[#6b6b7a] text-xs p-4">Loading...</div>
+          <div className="text-hl-muted text-xs p-4">Loading...</div>
         )}
 
         {isNotFound && (
-          <div className="text-[#6b6b7a] text-xs p-4">Game not found.</div>
+          <div className="text-hl-muted text-xs p-4">Game not found.</div>
         )}
 
         {isError && !isNotFound && (
-          <div className="text-[#6b6b7a] text-xs p-4">Something went wrong.</div>
+          <div className="text-hl-muted text-xs p-4">Something went wrong.</div>
         )}
 
         {game && (
           <>
             {/* GM Tools */}
             {isGm && (
-              <div className="bg-[#1a1a24] border border-[#2a2a35] rounded px-3 py-2.5">
-                <div className="text-[#6b6b7a] text-[10px] tracking-[1px] uppercase mb-2">
+              <div className="bg-hl-surface border border-hl-border rounded px-3 py-2.5">
+                <div className="text-hl-muted text-[10px] tracking-[1px] uppercase mb-2">
                   GM Tools
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   <button
                     onClick={handleGenerateInvite}
                     disabled={gmToolsWorking}
-                    className="bg-[#13131c] border border-[#2a2a35] text-[#c8a96e] text-[10px] px-2.5 py-1 rounded disabled:opacity-50 hover:border-[#3a3a4a] transition-colors"
+                    className="bg-hl-inset border border-hl-border text-hl-gold text-[10px] px-2.5 py-1 rounded disabled:opacity-50 hover:border-hl-border-mid transition-colors"
                   >
                     ⊕ Invite Player
                   </button>
                   <button
                     onClick={handleGenerateObserverLink}
                     disabled={gmToolsWorking}
-                    className="bg-[#13131c] border border-[#2a2a35] text-[#8888a0] text-[10px] px-2.5 py-1 rounded disabled:opacity-50 hover:border-[#3a3a4a] transition-colors"
+                    className="bg-hl-inset border border-hl-border text-hl-subtle text-[10px] px-2.5 py-1 rounded disabled:opacity-50 hover:border-hl-border-mid transition-colors"
                   >
                     ◎ Observer Link
                   </button>
@@ -323,8 +323,8 @@ export function GamePage() {
                   onClick={() => setActiveTab(tab)}
                   className={`px-3 py-1 rounded-full text-[10px] transition-colors cursor-pointer capitalize ${
                     activeTab === tab
-                      ? 'bg-[#2a2218] text-[#c8a96e] border border-[#3a3020]'
-                      : 'text-[#6b6b7a] hover:text-[#a0a0b8]'
+                      ? 'bg-hl-gold-bg text-hl-gold border border-hl-gold-border'
+                      : 'text-hl-muted hover:text-hl-text-2'
                   }`}
                 >
                   {tab}

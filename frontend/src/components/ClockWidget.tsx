@@ -16,13 +16,13 @@ export function ClockWidget({
   clock, isGm, onIncrement, onDecrement, onEdit, onDelete,
 }: ClockWidgetProps) {
   const { segmentCount, currentValue, name, isTemporary } = clock
-  const color = isTemporary ? '#6e9ec8' : '#c8a96e'
+  const color = isTemporary ? 'var(--hl-blue)' : 'var(--hl-gold)'
 
   return (
     <div className="flex flex-col items-center gap-1.5">
       <ClockFace segmentCount={segmentCount} currentValue={currentValue} size={80} color={color} />
 
-      <div className="text-[#e8e8f0] text-[11px] text-center leading-tight max-w-[80px] truncate">
+      <div className="text-hl-text text-[11px] text-center leading-tight max-w-[80px] truncate">
         {name}
       </div>
 
@@ -30,25 +30,25 @@ export function ClockWidget({
         <div className="flex items-center gap-1.5">
           <button
             onClick={onDecrement}
-            className="w-5 h-5 flex items-center justify-center bg-[#1a1a24] border border-[#2a2a35] rounded text-[#a0a0b8] text-xs hover:text-[#e8e8f0] hover:border-[#3a3a4a] transition-colors cursor-pointer"
+            className="w-5 h-5 flex items-center justify-center bg-hl-surface border border-hl-border rounded text-hl-text-2 text-xs hover:text-hl-text hover:border-hl-border-mid transition-colors cursor-pointer"
           >
             −
           </button>
           <button
             onClick={onIncrement}
-            className="w-5 h-5 flex items-center justify-center bg-[#1a1a24] border border-[#2a2a35] rounded text-[#a0a0b8] text-xs hover:text-[#e8e8f0] hover:border-[#3a3a4a] transition-colors cursor-pointer"
+            className="w-5 h-5 flex items-center justify-center bg-hl-surface border border-hl-border rounded text-hl-text-2 text-xs hover:text-hl-text hover:border-hl-border-mid transition-colors cursor-pointer"
           >
             +
           </button>
           <button
             onClick={onEdit}
-            className="text-[#6b6b7a] text-[10px] hover:text-[#a0a0b8] transition-colors cursor-pointer"
+            className="text-hl-muted text-[10px] hover:text-hl-text-2 transition-colors cursor-pointer"
           >
             Edit
           </button>
           <button
             onClick={onDelete}
-            className="text-[#6b6b7a] text-[10px] hover:text-red-400 transition-colors cursor-pointer"
+            className="text-hl-muted text-[10px] hover:text-red-400 transition-colors cursor-pointer"
           >
             Delete
           </button>

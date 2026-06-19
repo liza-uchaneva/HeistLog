@@ -7,8 +7,8 @@ export function ProtectedRoute() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#0d0d0f]">
-        <div className="text-[#6b6b7a] text-sm">Loading...</div>
+      <div className="min-h-screen flex items-center justify-center bg-hl-bg">
+        <div className="text-hl-muted text-sm">Loading...</div>
       </div>
     )
   }

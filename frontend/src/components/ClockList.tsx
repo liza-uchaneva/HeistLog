@@ -117,15 +117,15 @@ export function ClockList({ gameId, clocks, isGm }: ClockListProps) {
   const maxCurrentValue = form.segmentCount
 
   return (
-    <div className="bg-[#1a1a24] border border-[#2a2a35] rounded px-3 py-2.5">
+    <div className="bg-hl-surface border border-hl-border rounded px-3 py-2.5">
       <div className="flex items-center justify-between mb-1">
-        <div className="text-[#6b6b7a] text-[10px] tracking-[1px] uppercase">
+        <div className="text-hl-muted text-[10px] tracking-[1px] uppercase">
           Clocks
         </div>
         {isGm && clocks.some(c => c.isTemporary) && (
           <button
             onClick={handleDeleteTemporary}
-            className="text-[#c87070] text-[10px] hover:text-red-400 cursor-pointer"
+            className="text-hl-red text-[10px] hover:text-red-400 cursor-pointer"
           >
             Clean all temporary
           </button>
@@ -139,8 +139,8 @@ export function ClockList({ gameId, clocks, isGm }: ClockListProps) {
             onClick={() => setFilter(f)}
             className={`px-2 py-0.5 rounded capitalize cursor-pointer ${
               filter === f
-                ? 'bg-[#2a2218] border border-[#3a3020] text-[#c8a96e]'
-                : 'text-[#6b6b7a] hover:text-[#a0a0b8]'
+                ? 'bg-hl-gold-bg border border-hl-gold-border text-hl-gold'
+                : 'text-hl-muted hover:text-hl-text-2'
             }`}
           >
             {f === 'global' ? 'Global' : f === 'temporary' ? 'Temporary' : 'All'}
@@ -149,7 +149,7 @@ export function ClockList({ gameId, clocks, isGm }: ClockListProps) {
       </div>
 
       {filteredClocks.length === 0 && !showCreate && (
-        <div className="text-[#3a3a4a] text-[10px] text-center py-2">
+        <div className="text-hl-border-mid text-[10px] text-center py-2">
           No clocks yet.
         </div>
       )}
@@ -200,7 +200,7 @@ export function ClockList({ gameId, clocks, isGm }: ClockListProps) {
       {isGm && !showCreate && editingId === null && (
         <button
           onClick={openCreate}
-          className="mt-1 text-[#c8a96e] text-[10px] hover:underline cursor-pointer"
+          className="mt-1 text-hl-gold text-[10px] hover:underline cursor-pointer"
         >
           + Add Clock
         </button>
@@ -224,24 +224,24 @@ function ClockForm({ form, onChange, onSubmit, onCancel, maxCurrentValue, submit
   return (
     <form
       onSubmit={onSubmit}
-      className="flex flex-col gap-2 bg-[#13131c] border border-[#2a2a35] rounded px-3 py-2.5"
+      className="flex flex-col gap-2 bg-hl-inset border border-hl-border rounded px-3 py-2.5"
     >
       {/* Name */}
       <div className="flex flex-col gap-0.5">
-        <label className="text-[#6b6b7a] text-[9px] uppercase tracking-[1px]">Name</label>
+        <label className="text-hl-muted text-[9px] uppercase tracking-[1px]">Name</label>
         <input
           type="text"
           value={form.name}
           onChange={(e) => onChange({ ...form, name: e.target.value })}
           required
-          className="bg-[#1a1a24] border border-[#2a2a35] rounded px-2 py-1 text-[#e8e8f0] text-[11px] outline-none focus:border-[#3a3a4a]"
+          className="bg-hl-surface border border-hl-border rounded px-2 py-1 text-hl-text text-[11px] outline-none focus:border-hl-border-mid"
         />
       </div>
 
       {/* Segments */}
       <div className="flex gap-3">
         <div className="flex flex-col gap-0.5 flex-1">
-          <label className="text-[#6b6b7a] text-[9px] uppercase tracking-[1px]">Segments</label>
+          <label className="text-hl-muted text-[9px] uppercase tracking-[1px]">Segments</label>
           <select
             value={form.segmentCount}
             onChange={(e) => {
@@ -252,7 +252,7 @@ function ClockForm({ form, onChange, onSubmit, onCancel, maxCurrentValue, submit
                 currentValue: Math.min(form.currentValue, seg),
               })
             }}
-            className="bg-[#1a1a24] border border-[#2a2a35] rounded px-2 py-1 text-[#e8e8f0] text-[11px] outline-none"
+            className="bg-hl-surface border border-hl-border rounded px-2 py-1 text-hl-text text-[11px] outline-none"
           >
             {SEGMENT_OPTIONS.map((n) => (
               <option key={n} value={n}>{n}</option>
@@ -262,7 +262,7 @@ function ClockForm({ form, onChange, onSubmit, onCancel, maxCurrentValue, submit
 
         {/* Current value */}
         <div className="flex flex-col gap-0.5 flex-1">
-          <label className="text-[#6b6b7a] text-[9px] uppercase tracking-[1px]">
+          <label className="text-hl-muted text-[9px] uppercase tracking-[1px]">
             Current (0–{maxCurrentValue})
           </label>
           <input
@@ -273,7 +273,7 @@ function ClockForm({ form, onChange, onSubmit, onCancel, maxCurrentValue, submit
             onChange={(e) =>
               onChange({ ...form, currentValue: Math.min(Number(e.target.value), maxCurrentValue) })
             }
-            className="bg-[#1a1a24] border border-[#2a2a35] rounded px-2 py-1 text-[#e8e8f0] text-[11px] outline-none"
+            className="bg-hl-surface border border-hl-border rounded px-2 py-1 text-hl-text text-[11px] outline-none"
           />
         </div>
       </div>
@@ -284,13 +284,13 @@ function ClockForm({ form, onChange, onSubmit, onCancel, maxCurrentValue, submit
           type="checkbox"
           checked={form.isVisibleToPlayers}
           onChange={(e) => onChange({ ...form, isVisibleToPlayers: e.target.checked })}
-          className="accent-[#c8a96e]"
+          className="accent-hl-gold"
         />
-        <span className="text-[#a0a0b8] text-[10px]">Visible to players</span>
+        <span className="text-hl-text-2 text-[10px]">Visible to players</span>
       </label>
 
       {/* Temporary */}
-      <label className="flex items-center gap-1.5 text-[10px] text-[#a0a0b8] cursor-pointer">
+      <label className="flex items-center gap-1.5 text-[10px] text-hl-text-2 cursor-pointer">
         <input
           type="checkbox"
           checked={form.isTemporary}
@@ -304,14 +304,14 @@ function ClockForm({ form, onChange, onSubmit, onCancel, maxCurrentValue, submit
       <div className="flex gap-2 pt-0.5">
         <button
           type="submit"
-          className="bg-[#2a2218] border border-[#3a3020] text-[#c8a96e] text-[10px] px-3 py-1 rounded hover:bg-[#3a3020] transition-colors cursor-pointer"
+          className="bg-hl-gold-bg border border-hl-gold-border text-hl-gold text-[10px] px-3 py-1 rounded hover:bg-hl-gold-border transition-colors cursor-pointer"
         >
           {submitLabel}
         </button>
         <button
           type="button"
           onClick={onCancel}
-          className="text-[#6b6b7a] text-[10px] hover:text-[#a0a0b8] transition-colors cursor-pointer"
+          className="text-hl-muted text-[10px] hover:text-hl-text-2 transition-colors cursor-pointer"
         >
           Cancel
         </button>
