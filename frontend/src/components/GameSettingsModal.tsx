@@ -141,7 +141,7 @@ export function GameSettingsModal({
                     value={editDescription}
                     onChange={e => setEditDescription(e.target.value)}
                     placeholder="Description (optional)"
-                    rows={2}
+                    rows={5}
                     className="bg-[#13131c] border border-[#2a2a35] rounded text-[#e8e8f0] text-[12px] px-2 py-1.5 outline-none focus:border-[#3a3a4a] resize-none"
                   />
                   <button
