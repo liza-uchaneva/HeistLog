@@ -156,7 +156,7 @@ export function ClockList({ gameId, clocks, isGm }: ClockListProps) {
 
       {/* Clock grid */}
       {filteredClocks.length > 0 && (
-        <div className="flex flex-wrap gap-4 mb-2">
+        <div className="grid gap-4 mb-2 justify-center" style={{ gridTemplateColumns: 'repeat(3, min-content)' }}>
           {filteredClocks.map((clock) =>
             editingId === clock.id ? (
               <div key={clock.id} className="w-full">
