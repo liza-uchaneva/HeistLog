@@ -44,6 +44,7 @@ public class GamesControllerTests : IClassFixture<TestWebApplicationFactory>
         joinResp.EnsureSuccessStatusCode();
 
         var detailResp = await gmClient.GetAsync($"/api/games/{gameId}");
+        detailResp.EnsureSuccessStatusCode();
         var detail = await detailResp.Content.ReadFromJsonAsync<GameDetailDto>();
         var playerParticipant = detail!.Participants.First(p => p.Role == "Player");
 
