@@ -6,7 +6,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using System.ComponentModel.DataAnnotations;
-using System.Security.Claims;
 
 namespace HeistLog.Api.Controllers;
 
@@ -21,14 +20,8 @@ public record UpdateGameRequest(
 [ApiController]
 [Route("api/games")]
 [Authorize]
-public class GamesController(IGameService gameService, IHubContext<GameHub> hub) : ControllerBase
+public class GamesController(IGameService gameService, IHubContext<GameHub> hub) : GameHubControllerBase
 {
-    private static string GmGroup(Guid gameId) => $"game:{gameId}:gm";
-    private static string PlayersGroup(Guid gameId) => $"game:{gameId}:players";
-    private static string ObserversGroup(Guid gameId) => $"game:{gameId}:observers";
-
-    private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
-
     [HttpPost]
     public async Task<ActionResult<GameDto>> CreateGame([FromBody] CreateGameRequest request)
     {
@@ -54,11 +47,12 @@ public class GamesController(IGameService gameService, IHubContext<GameHub> hub)
     [HttpPatch("{id:guid}")]
     public async Task<ActionResult<GameDetailDto>> UpdateGame(Guid id, [FromBody] UpdateGameRequest request)
     {
-        if (string.IsNullOrWhiteSpace(request.Name))
-            return BadRequest("Name is required.");
         try
         {
             var updated = await gameService.UpdateGameAsync(UserId, id, request.Name.Trim(), request.Description?.Trim());
+            await hub.Clients.Group(GmGroup(id)).SendAsync("GameUpdated", updated);
+            await hub.Clients.Group(PlayersGroup(id)).SendAsync("GameUpdated", updated);
+            await hub.Clients.Group(ObserversGroup(id)).SendAsync("GameUpdated", updated);
             return Ok(updated);
         }
         catch (UnauthorizedAccessException) { return Forbid(); }
@@ -71,9 +65,10 @@ public class GamesController(IGameService gameService, IHubContext<GameHub> hub)
         try
         {
             await gameService.DeleteGameAsync(UserId, id);
-            await hub.Clients.Group(GmGroup(id)).SendAsync("GameDeleted");
-            await hub.Clients.Group(PlayersGroup(id)).SendAsync("GameDeleted");
-            await hub.Clients.Group(ObserversGroup(id)).SendAsync("GameDeleted");
+            await Task.WhenAll(
+                hub.Clients.Group(GmGroup(id)).SendAsync("GameDeleted"),
+                hub.Clients.Group(PlayersGroup(id)).SendAsync("GameDeleted"),
+                hub.Clients.Group(ObserversGroup(id)).SendAsync("GameDeleted"));
             return NoContent();
         }
         catch (UnauthorizedAccessException) { return Forbid(); }
@@ -88,9 +83,10 @@ public class GamesController(IGameService gameService, IHubContext<GameHub> hub)
         try
         {
             await gameService.LeaveGameAsync(UserId, id);
-            await hub.Clients.Group(GmGroup(id)).SendAsync("PlayerRemoved", UserId);
-            await hub.Clients.Group(PlayersGroup(id)).SendAsync("PlayerRemoved", UserId);
-            await hub.Clients.Group(ObserversGroup(id)).SendAsync("PlayerRemoved", UserId);
+            await Task.WhenAll(
+                hub.Clients.Group(GmGroup(id)).SendAsync("PlayerRemoved", UserId),
+                hub.Clients.Group(PlayersGroup(id)).SendAsync("PlayerRemoved", UserId),
+                hub.Clients.Group(ObserversGroup(id)).SendAsync("PlayerRemoved", UserId));
             return NoContent();
         }
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
@@ -103,9 +99,10 @@ public class GamesController(IGameService gameService, IHubContext<GameHub> hub)
         try
         {
             await gameService.RemoveParticipantAsync(UserId, id, targetUserId);
-            await hub.Clients.Group(GmGroup(id)).SendAsync("PlayerRemoved", targetUserId);
-            await hub.Clients.Group(PlayersGroup(id)).SendAsync("PlayerRemoved", targetUserId);
-            await hub.Clients.Group(ObserversGroup(id)).SendAsync("PlayerRemoved", targetUserId);
+            await Task.WhenAll(
+                hub.Clients.Group(GmGroup(id)).SendAsync("PlayerRemoved", targetUserId),
+                hub.Clients.Group(PlayersGroup(id)).SendAsync("PlayerRemoved", targetUserId),
+                hub.Clients.Group(ObserversGroup(id)).SendAsync("PlayerRemoved", targetUserId));
             return NoContent();
         }
         catch (UnauthorizedAccessException) { return Forbid(); }

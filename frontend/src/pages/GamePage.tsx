@@ -81,14 +81,14 @@ export function GamePage() {
   const { data: people = [] } = useQuery({
     queryKey: ['people', id],
     queryFn: () => api.getPeople(id!),
-    enabled: !!id && !!game,
+    enabled: !!id && !!game && activeTab === 'people',
     staleTime: 30_000,
   })
 
   const { data: places = [] } = useQuery({
     queryKey: ['places', id],
     queryFn: () => api.getPlaces(id!),
-    enabled: !!id && !!game,
+    enabled: !!id && !!game && activeTab === 'places',
     staleTime: 30_000,
   })
 
@@ -200,6 +200,9 @@ export function GamePage() {
             : old
         )
       }
+    },
+    onGameUpdated: (updated) => {
+      queryClient.setQueryData<GameDetailDto>(['game', id], updated)
     },
   })
 
@@ -365,7 +368,7 @@ export function GamePage() {
 
       {game && <PlayersPanel gameId={id!} participants={game.participants} />}
 
-      {showSettings && game && (
+      {showSettings && game && user && (
         <GameSettingsModal
           game={game}
           isGm={isGm}

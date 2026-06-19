@@ -33,6 +33,7 @@ export function GameSettingsModal({
   const [editDescription, setEditDescription] = useState(game.description ?? '')
   const [saving, setSaving] = useState(false)
   const [working, setWorking] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -45,12 +46,15 @@ export function GameSettingsModal({
   async function handleSave() {
     if (!editName.trim() || saving) return
     setSaving(true)
+    setError(null)
     try {
       const updated = await api.updateGame(game.id, {
         name: editName.trim(),
         description: editDescription.trim() || null,
       })
       onGameUpdated(updated)
+    } catch {
+      setError('Failed to save. Please try again.')
     } finally {
       setSaving(false)
     }
@@ -59,9 +63,12 @@ export function GameSettingsModal({
   async function handleRemovePlayer(userId: string, displayName: string) {
     if (!window.confirm(`Remove ${displayName} from the game?`)) return
     setWorking(true)
+    setError(null)
     try {
       await api.removeParticipant(game.id, userId)
       onPlayerRemoved(userId)
+    } catch {
+      setError('Failed to remove player. Please try again.')
     } finally {
       setWorking(false)
     }
@@ -70,9 +77,12 @@ export function GameSettingsModal({
   async function handleDeleteGame() {
     if (!window.confirm(`Delete "${game.name}"? All clocks, people, and places will be permanently deleted.`)) return
     setWorking(true)
+    setError(null)
     try {
       await api.deleteGame(game.id)
       onGameDeleted()
+    } catch {
+      setError('Failed to delete game. Please try again.')
     } finally {
       setWorking(false)
     }
@@ -81,9 +91,12 @@ export function GameSettingsModal({
   async function handleLeaveGame() {
     if (!window.confirm(`Leave "${game.name}"?`)) return
     setWorking(true)
+    setError(null)
     try {
       await api.leaveGame(game.id)
       onGameDeleted()
+    } catch {
+      setError('Failed to leave game. Please try again.')
     } finally {
       setWorking(false)
     }
@@ -202,6 +215,10 @@ export function GameSettingsModal({
                 </button>
               </div>
             </>
+          )}
+
+          {error && (
+            <div className="text-[#c87070] text-[10px] text-center">{error}</div>
           )}
         </div>
       </div>

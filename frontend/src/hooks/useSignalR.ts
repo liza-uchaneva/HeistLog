@@ -1,7 +1,7 @@
 // frontend/src/hooks/useSignalR.ts
 import * as signalR from '@microsoft/signalr'
 import { useEffect, useRef } from 'react'
-import type { ClockDto, PersonDto, PlaceDto, EntityNoteDto } from '../services/api'
+import type { ClockDto, PersonDto, PlaceDto, EntityNoteDto, GameDetailDto } from '../services/api'
 
 interface SignalRHandlers {
   onClockAdded?: (clock: ClockDto) => void
@@ -22,6 +22,7 @@ interface SignalRHandlers {
 
   onGameDeleted?: () => void
   onPlayerRemoved?: (userId: string) => void
+  onGameUpdated?: (game: GameDetailDto) => void
 }
 
 interface UseSignalROptions {
@@ -76,6 +77,8 @@ export function useSignalR(
       handlersRef.current.onGameDeleted?.())
     connection.on('PlayerRemoved', (userId: string) =>
       handlersRef.current.onPlayerRemoved?.(userId))
+    connection.on('GameUpdated', (game: GameDetailDto) =>
+      handlersRef.current.onGameUpdated?.(game))
 
     const method = options?.joinMethod ?? 'JoinGame'
     const args = options?.joinArgs ?? [gameId]
