@@ -1,6 +1,6 @@
 // frontend/src/pages/GamePage.tsx
 import { useState } from 'react'
-import { useParams, Link } from 'react-router-dom'
+import { useParams, Link, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../hooks/useAuth'
 import { useSignalR } from '../hooks/useSignalR'
@@ -9,6 +9,7 @@ import type { GameDetailDto, PersonDto, PlaceDto } from '../services/api'
 import { PlayersPanel } from '../components/PlayersPanel'
 import { ClockList } from '../components/ClockList'
 import { EntityList } from '../components/EntityList'
+import { GameSettingsModal } from '../components/GameSettingsModal'
 
 type Tab = 'clocks' | 'people' | 'places'
 
@@ -64,6 +65,8 @@ export function GamePage() {
   const [observerToken, setObserverToken] = useState<string | null>(null)
   const [gmToolsWorking, setGmToolsWorking] = useState(false)
   const [activeTab, setActiveTab] = useState<Tab>('clocks')
+  const navigate = useNavigate()
+  const [showSettings, setShowSettings] = useState(false)
 
   const queryClient = useQueryClient()
 
@@ -184,6 +187,20 @@ export function GamePage() {
         )
       )
     },
+    onGameDeleted: () => {
+      navigate('/')
+    },
+    onPlayerRemoved: (removedUserId) => {
+      if (removedUserId === user?.id) {
+        navigate('/')
+      } else {
+        queryClient.setQueryData<GameDetailDto>(['game', id], (old) =>
+          old
+            ? { ...old, participants: old.participants.filter(p => p.userId !== removedUserId) }
+            : old
+        )
+      }
+    },
   })
 
   const isNotFound = isError && error instanceof Error && error.message.startsWith('404')
@@ -219,6 +236,13 @@ export function GamePage() {
             <>
               <span className="text-[#e8e8f0] text-[12px] font-semibold">{game.name}</span>
               <RoleBadge role={game.myRole} />
+              <button
+                onClick={() => setShowSettings(true)}
+                className="text-[#3a3a4a] hover:text-[#6b6b7a] text-[14px] leading-none cursor-pointer transition-colors ml-0.5"
+                title="Game settings"
+              >
+                ⚙
+              </button>
             </>
           )}
         </div>
@@ -340,6 +364,28 @@ export function GamePage() {
       </div>
 
       {game && <PlayersPanel gameId={id!} participants={game.participants} />}
+
+      {showSettings && game && (
+        <GameSettingsModal
+          game={game}
+          isGm={isGm}
+          currentUserId={user?.id ?? ''}
+          onClose={() => setShowSettings(false)}
+          onGameDeleted={() => navigate('/')}
+          onPlayerRemoved={(removedUserId) => {
+            queryClient.setQueryData<GameDetailDto>(['game', id], (old) =>
+              old
+                ? { ...old, participants: old.participants.filter(p => p.userId !== removedUserId) }
+                : old
+            )
+            setShowSettings(false)
+          }}
+          onGameUpdated={(updated) => {
+            queryClient.setQueryData<GameDetailDto>(['game', id], updated)
+            setShowSettings(false)
+          }}
+        />
+      )}
     </div>
   )
 }
