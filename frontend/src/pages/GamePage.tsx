@@ -122,6 +122,12 @@ export function GamePage() {
       queryClient.setQueryData<GameDetailDto>(['game', id], (old) =>
         old ? { ...old, clocks: old.clocks.filter((c) => c.id !== clockId) } : old
       )
+      queryClient.setQueryData<PersonDto[]>(['people', id], (old = []) =>
+        old.map(p => ({ ...p, linkedClocks: p.linkedClocks.filter(lc => lc.id !== clockId) }))
+      )
+      queryClient.setQueryData<PlaceDto[]>(['places', id], (old = []) =>
+        old.map(p => ({ ...p, linkedClocks: p.linkedClocks.filter(lc => lc.id !== clockId) }))
+      )
     },
 
     onPersonAdded: (person) => {
