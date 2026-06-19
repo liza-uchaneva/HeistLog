@@ -9,6 +9,7 @@ interface GameSettingsModalProps {
   currentUserId: string
   onClose: () => void
   onGameDeleted: () => void
+  onGameLeft: () => void
   onPlayerRemoved: (userId: string) => void
   onGameUpdated: (updated: GameDetailDto) => void
 }
@@ -27,7 +28,7 @@ function RoleBadge({ role }: { role: string }) {
 }
 
 export function GameSettingsModal({
-  game, isGm, currentUserId, onClose, onGameDeleted, onPlayerRemoved, onGameUpdated,
+  game, isGm, currentUserId, onClose, onGameDeleted, onGameLeft, onPlayerRemoved, onGameUpdated,
 }: GameSettingsModalProps) {
   const [editName, setEditName] = useState(game.name)
   const [editDescription, setEditDescription] = useState(game.description ?? '')
@@ -94,7 +95,7 @@ export function GameSettingsModal({
     setError(null)
     try {
       await api.leaveGame(game.id)
-      onGameDeleted()
+      onGameLeft()
     } catch {
       setError('Failed to leave game. Please try again.')
     } finally {

@@ -9,6 +9,7 @@ import { DashboardPage } from './pages/DashboardPage'
 import { GamePage } from './pages/GamePage'
 import { JoinPage } from './pages/JoinPage'
 import { ObservePage } from './pages/ObservePage'
+import { GameEndedPage } from './pages/GameEndedPage'
 
 const queryClient = new QueryClient()
 
@@ -19,9 +20,11 @@ function PendingRedirectHandler() {
   useEffect(() => {
     if (isLoading || !user) return
     const pending = localStorage.getItem('pendingRedirect')
-    if (pending) {
+    if (pending && pending.startsWith('/')) {
       localStorage.removeItem('pendingRedirect')
       navigate(pending, { replace: true })
+    } else if (pending) {
+      localStorage.removeItem('pendingRedirect')
     }
   }, [isLoading, user, navigate])
 
@@ -40,6 +43,7 @@ function AppRoutes() {
         <Route element={<ProtectedRoute />}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/game/:id" element={<GamePage />} />
+          <Route path="/game-ended" element={<GameEndedPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
