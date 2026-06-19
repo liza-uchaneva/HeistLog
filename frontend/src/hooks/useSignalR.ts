@@ -19,6 +19,9 @@ interface SignalRHandlers {
   onPlaceRemoved?: (placeId: string) => void
   onPlaceNoteAdded?: (entityId: string, note: EntityNoteDto) => void
   onPlaceNoteRemoved?: (entityId: string, noteId: string) => void
+
+  onGameDeleted?: () => void
+  onPlayerRemoved?: (userId: string) => void
 }
 
 interface UseSignalROptions {
@@ -68,6 +71,11 @@ export function useSignalR(
       handlersRef.current.onPlaceNoteAdded?.(entityId, note))
     connection.on('PlaceNoteRemoved', (entityId: string, noteId: string) =>
       handlersRef.current.onPlaceNoteRemoved?.(entityId, noteId))
+
+    connection.on('GameDeleted', () =>
+      handlersRef.current.onGameDeleted?.())
+    connection.on('PlayerRemoved', (userId: string) =>
+      handlersRef.current.onPlayerRemoved?.(userId))
 
     const method = options?.joinMethod ?? 'JoinGame'
     const args = options?.joinArgs ?? [gameId]
