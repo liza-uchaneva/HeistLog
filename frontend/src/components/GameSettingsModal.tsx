@@ -272,6 +272,15 @@ export function GameSettingsModal({
             </>
           ) : (
             <>
+              {/* Game info — read only */}
+              <div>
+                <div className="text-hl-muted text-[9px] tracking-[1px] uppercase mb-2">Game</div>
+                <div className="text-hl-text text-[12px] font-medium">{game.name}</div>
+                {game.description && (
+                  <div className="text-hl-text-2 text-[11px] leading-relaxed mt-1">{game.description}</div>
+                )}
+              </div>
+
               {/* Players — read only */}
               <div>
                 <div className="text-hl-muted text-[9px] tracking-[1px] uppercase mb-2">Players</div>
