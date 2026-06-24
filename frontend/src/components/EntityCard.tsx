@@ -289,7 +289,7 @@ export function EntityCard({
                 {entity.notes.map(note => (
                   <div
                     key={note.id}
-                    className={`border rounded px-2.5 py-2 ${note.authorId === gmUserId ? 'bg-hl-red-bg border-hl-red-border' : (VISIBILITY_TINT[note.visibility] ?? VISIBILITY_TINT.Public)}`}
+                    className={`border rounded px-2.5 py-2 ${note.visibility === 'Personal' && note.authorId === gmUserId ? 'bg-hl-red-bg border-hl-red-border' : (VISIBILITY_TINT[note.visibility] ?? VISIBILITY_TINT.Public)}`}
                   >
                     <div className="flex justify-between items-start gap-2">
                       <div className="flex-1">
