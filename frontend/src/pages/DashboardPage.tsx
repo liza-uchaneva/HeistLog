@@ -94,9 +94,7 @@ export function DashboardPage() {
               <span className="text-hl-text text-[12px] font-medium">{game.name}</span>
               <RoleBadge role={game.role} />
             </div>
-            {game.description && (
-              <div className="text-hl-muted text-[10px] mt-1">{game.description}</div>
-            )}
+
           </button>
         ))}
 
