@@ -76,7 +76,7 @@ export function PlayersPanel({ gameId, participants }: PlayersPanelProps) {
     >
       <div
         ref={nodeRef}
-        style={{ position: 'fixed', width: state.collapsed ? 'auto' : '200px', zIndex: 50 }}
+        style={{ position: 'fixed', top: 0, left: 0, width: state.collapsed ? 'auto' : '200px', zIndex: 50 }}
         className="bg-hl-surface border border-hl-border-mid rounded-[6px] shadow-[0_4px_20px_rgba(0,0,0,0.6)]"
       >
         {/* Title bar — drag handle */}
