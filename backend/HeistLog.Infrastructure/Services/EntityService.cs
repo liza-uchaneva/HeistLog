@@ -45,7 +45,6 @@ public class EntityService(AppDbContext db) : IEntityService
         => notes
             .Where(n =>
                 n.Visibility == NoteVisibility.Public ||
-                (n.Visibility == NoteVisibility.GmOnly && isGm) ||
                 (n.Visibility == NoteVisibility.Personal && n.AuthorId == userId))
             .OrderBy(n => n.CreatedAt)
             .Select(n => new EntityNoteDto(
@@ -406,9 +405,7 @@ public class EntityService(AppDbContext db) : IEntityService
             .FirstOrDefaultAsync(n => n.Id == noteId && n.EntityId == entityId)
             ?? throw new KeyNotFoundException();
 
-        var canDelete = isGm
-            ? (note.Visibility == NoteVisibility.GmOnly || note.AuthorId == userId)
-            : note.AuthorId == userId;
+        var canDelete = note.AuthorId == userId || isGm;
 
         if (!canDelete) throw new UnauthorizedAccessException();
 

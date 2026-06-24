@@ -3,7 +3,7 @@ namespace HeistLog.Application.DTOs;
 public record EntityNoteDto(
     Guid Id,
     string Content,
-    string Visibility,   // "Public" | "GmOnly" | "Personal"
+    string Visibility,   // "Public" | "Personal"
     string AuthorId,
     string AuthorDisplayName,
     DateTimeOffset CreatedAt);

@@ -182,25 +182,6 @@ public class PeopleControllerTests(TestWebApplicationFactory factory)
         note.Visibility.Should().Be("Public");
     }
 
-    [Fact]
-    public async Task AddNote_GmOnly_IsNotVisibleToPlayer()
-    {
-        var (gm, player, gameId) = await SetupGameAsync("people-gmnote-gm@test.com", "people-gmnote-p@test.com");
-        var createResp = await gm.PostAsJsonAsync($"/api/games/{gameId}/people", ValidPersonBody("Mole"));
-        var person = await createResp.Content.ReadFromJsonAsync<PersonDto>();
-
-        await gm.PostAsJsonAsync($"/api/games/{gameId}/people/{person!.Id}/notes",
-            new { content = "Secret info", visibility = "GmOnly" });
-
-        var listResp = await player.GetAsync($"/api/games/{gameId}/people");
-        var people = await listResp.Content.ReadFromJsonAsync<PersonDto[]>();
-        people![0].Notes.Should().BeEmpty();
-
-        var gmList = await (await gm.GetAsync($"/api/games/{gameId}/people"))
-            .Content.ReadFromJsonAsync<PersonDto[]>();
-        gmList![0].Notes.Should().HaveCount(1);
-        gmList[0].Notes[0].Content.Should().Be("Secret info");
-    }
 
     [Fact]
     public async Task DeleteNote_ByNonAuthorPlayer_Returns403()

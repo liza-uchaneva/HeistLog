@@ -60,6 +60,7 @@ export function GamePage() {
   })
 
   const isGm = game?.myRole === 'GM'
+  const gmUserId = game?.participants.find(p => p.role === 'GM')?.userId ?? ''
 
   useSignalR(id!, {
     onClockAdded: (clock) => {
@@ -262,6 +263,7 @@ export function GamePage() {
                 entities={people}
                 isGm={isGm}
                 currentUserId={user?.id ?? ''}
+                gmUserId={gmUserId}
                 availableClocks={game.clocks}
                 onEntitiesChanged={(updated) =>
                   queryClient.setQueryData<PersonDto[]>(['people', id], updated as PersonDto[])
@@ -276,6 +278,7 @@ export function GamePage() {
                 entities={places}
                 isGm={isGm}
                 currentUserId={user?.id ?? ''}
+                gmUserId={gmUserId}
                 availableClocks={game.clocks}
                 onEntitiesChanged={(updated) =>
                   queryClient.setQueryData<PlaceDto[]>(['places', id], updated as PlaceDto[])

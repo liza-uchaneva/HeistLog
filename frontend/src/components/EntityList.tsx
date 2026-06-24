@@ -13,6 +13,7 @@ interface EntityListProps {
   entities: EntityDto[]
   isGm: boolean
   currentUserId: string
+  gmUserId: string
   availableClocks: ClockDto[]
   onEntitiesChanged: (updated: EntityDto[]) => void
 }
@@ -34,7 +35,7 @@ function updateNote(
 }
 
 export function EntityList({
-  gameId, entityType, entities, isGm, currentUserId, availableClocks, onEntitiesChanged,
+  gameId, entityType, entities, isGm, currentUserId, gmUserId, availableClocks, onEntitiesChanged,
 }: EntityListProps) {
   const [showCreate, setShowCreate] = useState(false)
   const [createName, setCreateName] = useState('')
@@ -61,6 +62,7 @@ export function EntityList({
       gameId,
       isGm,
       currentUserId,
+      gmUserId,
       availableClocks,
       onUpdate: (updated: EntityDto) => onEntitiesChanged(upsert(entities, updated)),
       onDelete: () => onEntitiesChanged(entities.filter(e => e.id !== entity.id)),

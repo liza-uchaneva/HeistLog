@@ -61,7 +61,7 @@ export interface ClockDto {
 export interface EntityNoteDto {
   id: string
   content: string
-  visibility: 'Public' | 'GmOnly' | 'Personal'
+  visibility: 'Public' | 'Personal'
   authorId: string
   authorDisplayName: string
   createdAt: string

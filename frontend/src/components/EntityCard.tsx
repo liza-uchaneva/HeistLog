@@ -12,6 +12,7 @@ interface EntityCardProps {
   gameId: string
   isGm: boolean
   currentUserId: string
+  gmUserId: string
   availableClocks: ClockDto[]
   onUpdate: (updated: EntityDto) => void
   onDelete: () => void
@@ -27,18 +28,16 @@ interface EntityCardProps {
 
 const VISIBILITY_TINT: Record<string, string> = {
   Public: 'bg-hl-surface border-hl-border',
-  GmOnly: 'bg-hl-red-bg border-hl-red-border',
   Personal: 'bg-hl-entity-bg border-hl-entity-border',
 }
 
 const VISIBILITY_LABEL: Record<string, string> = {
   Public: 'Public',
-  GmOnly: 'GM only',
   Personal: 'Personal (you)',
 }
 
 export function EntityCard({
-  entity, entityType, isGm, currentUserId, availableClocks,
+  entity, entityType, isGm, currentUserId, gmUserId, availableClocks,
   onUpdate, onDelete, onUploadImage, onDeleteImage, onToggleVisibility,
   onAddNote, onDeleteNote, onLinkClock, onUnlinkClock, onEditSave,
 }: EntityCardProps) {
@@ -47,7 +46,7 @@ export function EntityCard({
   const [editName, setEditName] = useState(entity.name)
   const [editDesc, setEditDesc] = useState(entity.description ?? '')
   const [noteContent, setNoteContent] = useState('')
-  const [noteVisibility, setNoteVisibility] = useState<'Public' | 'GmOnly' | 'Personal'>('Public')
+  const [noteVisibility, setNoteVisibility] = useState<'Public' | 'Personal'>('Public')
   const [showLinkPicker, setShowLinkPicker] = useState(false)
   const [showModal, setShowModal] = useState(false)
 
@@ -290,7 +289,7 @@ export function EntityCard({
                 {entity.notes.map(note => (
                   <div
                     key={note.id}
-                    className={`border rounded px-2.5 py-2 ${VISIBILITY_TINT[note.visibility] ?? VISIBILITY_TINT.Public}`}
+                    className={`border rounded px-2.5 py-2 ${note.authorId === gmUserId ? 'bg-hl-red-bg border-hl-red-border' : (VISIBILITY_TINT[note.visibility] ?? VISIBILITY_TINT.Public)}`}
                   >
                     <div className="flex justify-between items-start gap-2">
                       <div className="flex-1">
@@ -299,7 +298,7 @@ export function EntityCard({
                         </div>
                         <div className="text-hl-text text-[11px] leading-relaxed">{note.content}</div>
                       </div>
-                      {(note.authorId === currentUserId || (isGm && note.visibility === 'GmOnly')) && (
+                      {(note.authorId === currentUserId || isGm) && (
                         <button
                           onClick={() => onDeleteNote(note.id)}
                           className="text-hl-border-mid hover:text-red-400 text-[10px] shrink-0 cursor-pointer"
@@ -323,11 +322,10 @@ export function EntityCard({
                 />
                 <select
                   value={noteVisibility}
-                  onChange={e => setNoteVisibility(e.target.value as 'Public' | 'GmOnly' | 'Personal')}
+                  onChange={e => setNoteVisibility(e.target.value as 'Public' | 'Personal')}
                   className="bg-hl-inset border border-hl-border rounded px-1.5 py-1 text-hl-text-2 text-[10px] outline-none"
                 >
                   <option value="Public">Public</option>
-                  {isGm && <option value="GmOnly">GM only</option>}
                   <option value="Personal">Personal</option>
                 </select>
                 <button
