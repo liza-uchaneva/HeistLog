@@ -1,5 +1,5 @@
 // frontend/src/components/PlayersPanel.tsx
-import { useRef, useState, useEffect } from 'react'
+import { useRef, useState, useEffect, useCallback } from 'react'
 import Draggable from 'react-draggable'
 import type { DraggableData, DraggableEvent } from 'react-draggable'
 import type { ParticipantDto } from '../services/api'
@@ -7,6 +7,7 @@ import type { ParticipantDto } from '../services/api'
 interface PlayersPanelProps {
   gameId: string
   participants: ParticipantDto[]
+  topOffset?: number  // min Y = bottom of the top bar (px)
 }
 
 interface PanelState {
@@ -50,9 +51,34 @@ function RoleBadge({ role }: { role: string }) {
   )
 }
 
-export function PlayersPanel({ gameId, participants }: PlayersPanelProps) {
+export function PlayersPanel({ gameId, participants, topOffset = 44 }: PlayersPanelProps) {
   const nodeRef = useRef<HTMLDivElement>(null)
   const [state, setState] = useState<PanelState>(() => loadState(gameId))
+  const [bounds, setBounds] = useState({ left: 0, top: topOffset, right: 9999, bottom: 9999 })
+
+  const updateBounds = useCallback(() => {
+    const w = nodeRef.current?.offsetWidth ?? 200
+    const h = nodeRef.current?.offsetHeight ?? 40
+    setBounds({
+      left: 0,
+      top: topOffset,
+      right: Math.max(0, window.innerWidth - w),
+      bottom: Math.max(0, window.innerHeight - h),
+    })
+  }, [topOffset])
+
+  // measure after mount and on window resize
+  useEffect(() => {
+    updateBounds()
+    window.addEventListener('resize', updateBounds)
+    return () => window.removeEventListener('resize', updateBounds)
+  }, [updateBounds])
+
+  // re-measure after collapse/expand (DOM size changes)
+  useEffect(() => {
+    const id = setTimeout(updateBounds, 0)
+    return () => clearTimeout(id)
+  }, [state.collapsed, updateBounds])
 
   useEffect(() => {
     saveState(gameId, state)
@@ -72,7 +98,7 @@ export function PlayersPanel({ gameId, participants }: PlayersPanelProps) {
       handle=".panel-drag-handle"
       position={{ x: state.x, y: state.y }}
       onStop={handleDragStop}
-      bounds="window"
+      bounds={bounds}
     >
       <div
         ref={nodeRef}
