@@ -3,6 +3,34 @@ import { useState, useEffect } from 'react'
 import type { GameDetailDto } from '../services/api'
 import { api } from '../services/api'
 
+function CopyableToken({ label, url }: { label: string; url: string }) {
+  const [copied, setCopied] = useState(false)
+  function handleCopy() {
+    navigator.clipboard.writeText(url).then(() => {
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    })
+  }
+  return (
+    <div className="mt-2">
+      <div className="text-hl-muted text-[10px] mb-1">{label}</div>
+      <div className="flex gap-2 items-center">
+        <input
+          readOnly
+          value={url}
+          className="flex-1 bg-hl-bg border border-hl-border rounded text-hl-text-2 text-[10px] px-2 py-1 outline-none"
+        />
+        <button
+          onClick={handleCopy}
+          className="text-hl-gold text-[10px] border border-hl-gold-border bg-hl-gold-bg px-2 py-1 rounded hover:bg-hl-gold-border transition-colors cursor-pointer"
+        >
+          {copied ? 'Copied!' : 'Copy'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
 interface GameSettingsModalProps {
   game: GameDetailDto
   isGm: boolean
@@ -35,6 +63,9 @@ export function GameSettingsModal({
   const [saving, setSaving] = useState(false)
   const [working, setWorking] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [inviteToken, setInviteToken] = useState<string | null>(null)
+  const [observerToken, setObserverToken] = useState<string | null>(null)
+  const [toolsWorking, setToolsWorking] = useState(false)
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -86,6 +117,28 @@ export function GameSettingsModal({
       setError('Failed to delete game. Please try again.')
     } finally {
       setWorking(false)
+    }
+  }
+
+  async function handleGenerateInvite() {
+    if (toolsWorking) return
+    setToolsWorking(true)
+    try {
+      const invite = await api.generateInvite(game.id)
+      setInviteToken(invite.token)
+    } finally {
+      setToolsWorking(false)
+    }
+  }
+
+  async function handleGenerateObserverLink() {
+    if (toolsWorking) return
+    setToolsWorking(true)
+    try {
+      const link = await api.generateObserverLink(game.id)
+      setObserverToken(link.token)
+    } finally {
+      setToolsWorking(false)
     }
   }
 
@@ -152,6 +205,33 @@ export function GameSettingsModal({
                     {saving ? 'Saving…' : 'Save'}
                   </button>
                 </div>
+              </div>
+
+              {/* Tools */}
+              <div>
+                <div className="text-hl-muted text-[9px] tracking-[1px] uppercase mb-2">Tools</div>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    onClick={handleGenerateInvite}
+                    disabled={toolsWorking}
+                    className="bg-hl-inset border border-hl-border text-hl-gold text-[10px] px-2.5 py-1 rounded disabled:opacity-50 hover:border-hl-border-mid transition-colors cursor-pointer"
+                  >
+                    ⊕ Invite Player
+                  </button>
+                  <button
+                    onClick={handleGenerateObserverLink}
+                    disabled={toolsWorking}
+                    className="bg-hl-inset border border-hl-border text-hl-subtle text-[10px] px-2.5 py-1 rounded disabled:opacity-50 hover:border-hl-border-mid transition-colors cursor-pointer"
+                  >
+                    ◎ Observer Link
+                  </button>
+                </div>
+                {inviteToken && (
+                  <CopyableToken label="Invite link" url={`${window.location.origin}/join/${inviteToken}`} />
+                )}
+                {observerToken && (
+                  <CopyableToken label="Observer link (replaces previous)" url={`${window.location.origin}/observe/${game.id}?token=${observerToken}`} />
+                )}
               </div>
 
               {/* Players */}

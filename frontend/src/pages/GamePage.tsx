@@ -28,42 +28,9 @@ function RoleBadge({ role }: { role: string }) {
   )
 }
 
-function CopyableToken({ label, url }: { label: string; url: string }) {
-  const [copied, setCopied] = useState(false)
-
-  function handleCopy() {
-    navigator.clipboard.writeText(url).then(() => {
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    })
-  }
-
-  return (
-    <div className="mt-2">
-      <div className="text-hl-muted text-[10px] mb-1">{label}</div>
-      <div className="flex gap-2 items-center">
-        <input
-          readOnly
-          value={url}
-          className="flex-1 bg-hl-bg border border-hl-border rounded text-hl-text-2 text-[10px] px-2 py-1 outline-none"
-        />
-        <button
-          onClick={handleCopy}
-          className="text-hl-gold text-[10px] border border-hl-gold-border bg-hl-gold-bg px-2 py-1 rounded hover:bg-hl-gold-border transition-colors"
-        >
-          {copied ? 'Copied!' : 'Copy'}
-        </button>
-      </div>
-    </div>
-  )
-}
-
 export function GamePage() {
   const { id } = useParams<{ id: string }>()
   const { user, logout } = useAuth()
-  const [inviteToken, setInviteToken] = useState<string | null>(null)
-  const [observerToken, setObserverToken] = useState<string | null>(null)
-  const [gmToolsWorking, setGmToolsWorking] = useState(false)
   const [activeTab, setActiveTab] = useState<Tab>('clocks')
   const navigate = useNavigate()
   const [showSettings, setShowSettings] = useState(false)
@@ -214,28 +181,6 @@ export function GamePage() {
 
   const isNotFound = isError && error instanceof Error && error.message.startsWith('404')
 
-  async function handleGenerateInvite() {
-    if (!id || gmToolsWorking) return
-    setGmToolsWorking(true)
-    try {
-      const invite = await api.generateInvite(id)
-      setInviteToken(invite.token)
-    } finally {
-      setGmToolsWorking(false)
-    }
-  }
-
-  async function handleGenerateObserverLink() {
-    if (!id || gmToolsWorking) return
-    setGmToolsWorking(true)
-    try {
-      const link = await api.generateObserverLink(id)
-      setObserverToken(link.token)
-    } finally {
-      setGmToolsWorking(false)
-    }
-  }
-
   return (
     <div className="min-h-screen bg-hl-bg">
       {/* Top bar */}
@@ -284,37 +229,6 @@ export function GamePage() {
 
         {game && (
           <>
-            {/* GM Tools */}
-            {isGm && (
-              <div className="bg-hl-surface border border-hl-border rounded px-3 py-2.5">
-                <div className="text-hl-muted text-[10px] tracking-[1px] uppercase mb-2">
-                  GM Tools
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  <button
-                    onClick={handleGenerateInvite}
-                    disabled={gmToolsWorking}
-                    className="bg-hl-inset border border-hl-border text-hl-gold text-[10px] px-2.5 py-1 rounded disabled:opacity-50 hover:border-hl-border-mid transition-colors"
-                  >
-                    ⊕ Invite Player
-                  </button>
-                  <button
-                    onClick={handleGenerateObserverLink}
-                    disabled={gmToolsWorking}
-                    className="bg-hl-inset border border-hl-border text-hl-subtle text-[10px] px-2.5 py-1 rounded disabled:opacity-50 hover:border-hl-border-mid transition-colors"
-                  >
-                    ◎ Observer Link
-                  </button>
-                </div>
-                {inviteToken && (
-                  <CopyableToken label="Invite link" url={`${window.location.origin}/join/${inviteToken}`} />
-                )}
-                {observerToken && (
-                  <CopyableToken label="Observer link (replaces previous)" url={`${window.location.origin}/observe/${id!}?token=${observerToken}`} />
-                )}
-              </div>
-            )}
-
             {/* Tab bar */}
             <div className="flex gap-1">
               {(['clocks', 'people', 'places'] as Tab[]).map(tab => (
