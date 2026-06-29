@@ -282,6 +282,115 @@ namespace HeistLog.Infrastructure.Data.Migrations
                     b.ToTable("PlayerInvites");
                 });
 
+            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.SheetInstance", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("GameId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("OwnerId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("OwnerType")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("PlayersCanEdit")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("TemplateId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("TemplateSchemaSnapshot")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GameId");
+
+                    b.HasIndex("TemplateId");
+
+                    b.ToTable("SheetInstances");
+                });
+
+            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.SheetTemplate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Game")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("OwnerId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("SchemaJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("SheetType")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId");
+
+                    b.ToTable("SheetTemplates");
+                });
+
+            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.SheetValue", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("FieldPath")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("InstanceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedByUserId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ValueJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InstanceId", "FieldPath")
+                        .IsUnique();
+
+                    b.ToTable("SheetValues");
+                });
+
             modelBuilder.Entity("HeistLog.Infrastructure.Identity.ApplicationUser", b =>
                 {
                     b.Property<string>("Id")
@@ -633,6 +742,36 @@ namespace HeistLog.Infrastructure.Data.Migrations
                     b.Navigation("UsedBy");
                 });
 
+            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.SheetInstance", b =>
+                {
+                    b.HasOne("HeistLog.Infrastructure.Data.Entities.Game", "Game")
+                        .WithMany()
+                        .HasForeignKey("GameId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("HeistLog.Infrastructure.Data.Entities.SheetTemplate", "Template")
+                        .WithMany()
+                        .HasForeignKey("TemplateId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Game");
+
+                    b.Navigation("Template");
+                });
+
+            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.SheetValue", b =>
+                {
+                    b.HasOne("HeistLog.Infrastructure.Data.Entities.SheetInstance", "Instance")
+                        .WithMany("Values")
+                        .HasForeignKey("InstanceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Instance");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
@@ -702,6 +841,11 @@ namespace HeistLog.Infrastructure.Data.Migrations
                     b.Navigation("ClockLinks");
 
                     b.Navigation("Notes");
+                });
+
+            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.SheetInstance", b =>
+                {
+                    b.Navigation("Values");
                 });
 #pragma warning restore 612, 618
         }

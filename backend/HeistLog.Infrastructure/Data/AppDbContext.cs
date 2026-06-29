@@ -17,6 +17,9 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<GameEntity> GameEntities { get; set; } = null!;
     public DbSet<EntityNote> EntityNotes { get; set; } = null!;
     public DbSet<EntityClockLink> EntityClockLinks { get; set; } = null!;
+    public DbSet<SheetTemplate> SheetTemplates { get; set; } = null!;
+    public DbSet<SheetInstance> SheetInstances { get; set; } = null!;
+    public DbSet<SheetValue> SheetValues { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -102,5 +105,31 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
                 .HasForeignKey(el => el.ClockId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
+
+        builder.Entity<SheetInstance>(entity =>
+        {
+            entity.HasOne(i => i.Game)
+                .WithMany()
+                .HasForeignKey(i => i.GameId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(i => i.Template)
+                .WithMany()
+                .HasForeignKey(i => i.TemplateId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<SheetValue>(entity =>
+        {
+            entity.HasOne(v => v.Instance)
+                .WithMany(i => i.Values)
+                .HasForeignKey(v => v.InstanceId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(v => new { v.InstanceId, v.FieldPath }).IsUnique();
+        });
+
+        builder.Entity<SheetTemplate>()
+            .HasIndex(t => t.OwnerId);
     }
 }
