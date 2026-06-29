@@ -1,0 +1,98 @@
+using System.Text.Json;
+using HeistLog.Api.Hubs;
+using HeistLog.Application.Interfaces;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
+
+namespace HeistLog.Api.Controllers;
+
+public record CreateSheetRequest(Guid TemplateId, string OwnerType, string? OwnerId);
+public record SheetSettingsRequest(bool PlayersCanEdit);
+public record PatchFieldRequest(string FieldPath, JsonElement? Value);
+
+[ApiController]
+[Route("api/games/{gameId:guid}/sheets")]
+[Authorize]
+public class SheetsController(ISheetService sheets, IHubContext<GameHub> hub) : GameHubControllerBase
+{
+    private Task BroadcastAll(Guid gameId, string evt, object payload) =>
+        Task.WhenAll(
+            hub.Clients.Group(GmGroup(gameId)).SendAsync(evt, payload),
+            hub.Clients.Group(PlayersGroup(gameId)).SendAsync(evt, payload),
+            hub.Clients.Group(ObserversGroup(gameId)).SendAsync(evt, payload));
+
+    [HttpPost]
+    public async Task<IActionResult> Create(Guid gameId, [FromBody] CreateSheetRequest req)
+    {
+        var ownerType = req.OwnerType is "crew" or "character" ? req.OwnerType : null;
+        if (ownerType is null) return BadRequest("ownerType must be 'crew' or 'character'.");
+        try
+        {
+            var dto = await sheets.CreateInstanceAsync(gameId, UserId, req.TemplateId, ownerType, req.OwnerId);
+            await BroadcastAll(gameId, "SheetInstanceCreated",
+                new { instanceId = dto.Id, templateName = dto.TemplateName, ownerType = dto.OwnerType, ownerId = dto.OwnerId });
+            return CreatedAtAction(nameof(Get), new { gameId, id = dto.Id }, dto);
+        }
+        catch (UnauthorizedAccessException) { return Forbid(); }
+        catch (KeyNotFoundException) { return NotFound(); }
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> List(Guid gameId)
+    {
+        try { return Ok(await sheets.ListInstancesAsync(gameId, UserId)); }
+        catch (UnauthorizedAccessException) { return Forbid(); }
+    }
+
+    [HttpGet("{id:guid}")]
+    public async Task<IActionResult> Get(Guid gameId, Guid id)
+    {
+        try { return Ok(await sheets.GetInstanceAsync(gameId, id, UserId)); }
+        catch (UnauthorizedAccessException) { return Forbid(); }
+        catch (KeyNotFoundException) { return NotFound(); }
+    }
+
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Delete(Guid gameId, Guid id)
+    {
+        try
+        {
+            await sheets.DeleteInstanceAsync(gameId, id, UserId);
+            await BroadcastAll(gameId, "SheetInstanceDeleted", new { instanceId = id });
+            return NoContent();
+        }
+        catch (UnauthorizedAccessException) { return Forbid(); }
+        catch (KeyNotFoundException) { return NotFound(); }
+    }
+
+    [HttpPatch("{id:guid}/settings")]
+    public async Task<IActionResult> PatchSettings(Guid gameId, Guid id, [FromBody] SheetSettingsRequest req)
+    {
+        try
+        {
+            var value = await sheets.SetPlayersCanEditAsync(gameId, id, UserId, req.PlayersCanEdit);
+            await BroadcastAll(gameId, "SheetSettingsUpdated", new { instanceId = id, playersCanEdit = value });
+            return Ok(new { playersCanEdit = value });
+        }
+        catch (UnauthorizedAccessException) { return Forbid(); }
+        catch (KeyNotFoundException) { return NotFound(); }
+    }
+
+    [HttpPatch("{id:guid}/fields")]
+    public async Task<IActionResult> PatchField(Guid gameId, Guid id, [FromBody] PatchFieldRequest req)
+    {
+        if (string.IsNullOrWhiteSpace(req.FieldPath)) return BadRequest("fieldPath is required.");
+        try
+        {
+            var (instanceId, fieldPath, value) = await sheets.PatchFieldAsync(gameId, id, UserId, req.FieldPath, req.Value);
+            object? outValue = value is null ? null : JsonSerializer.Deserialize<object>(value.Value.GetRawText());
+            await BroadcastAll(gameId, "SheetFieldUpdated",
+                new { instanceId, fieldPath, value = outValue, updatedByUserId = UserId });
+            return Ok(new { fieldPath, value = outValue });
+        }
+        catch (ArgumentException ex) { return BadRequest(ex.Message); }
+        catch (UnauthorizedAccessException) { return Forbid(); }
+        catch (KeyNotFoundException) { return NotFound(); }
+    }
+}

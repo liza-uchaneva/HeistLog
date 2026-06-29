@@ -1,4 +1,6 @@
 using HeistLog.Application.Interfaces;
+using HeistLog.Application.Schema;
+using HeistLog.Infrastructure.Schema;
 using HeistLog.Infrastructure.Services;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,6 +23,10 @@ public static class ServiceExtensions
             svc.SetContentRootPath(env.ContentRootPath);
             return svc;
         });
+        services.AddSingleton<ISchemaParser, SchemaParser>();
+        services.AddSingleton<IFieldPathResolver, FieldPathResolver>();
+        services.AddScoped<ITemplateService, TemplateService>();
+        services.AddScoped<ISheetService, SheetService>();
         return services;
     }
 }

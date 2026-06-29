@@ -1,0 +1,145 @@
+using System.Net;
+using System.Net.Http.Json;
+using FluentAssertions;
+using HeistLog.Application.DTOs;
+using HeistLog.Tests.Infrastructure;
+using Xunit;
+
+namespace HeistLog.Tests.Sheets;
+
+public class SheetsControllerTests(TestWebApplicationFactory factory)
+    : IClassFixture<TestWebApplicationFactory>
+{
+    private const string SmallTemplate = """
+        meta: { game: BitD, sheet_type: crew, version: "1.0" }
+        sections:
+          - id: status
+            fields:
+              - { id: tier, label: TIER, type: track, max: 4 }
+              - { id: hold, label: HOLD, type: radio, options: [Weak, Strong] }
+        """;
+
+    private async Task<(HttpClient gm, HttpClient player, Guid gameId)> SetupGameAsync(string gm, string player)
+    {
+        var gmc = await factory.CreateAuthenticatedClientAsync(gm);
+        var gameResp = await gmc.PostAsJsonAsync("/api/games", new { name = $"S_{Guid.NewGuid()}", description = (string?)null });
+        gameResp.EnsureSuccessStatusCode();
+        var game = await gameResp.Content.ReadFromJsonAsync<GameDto>();
+
+        var invite = await (await gmc.PostAsJsonAsync($"/api/games/{game!.Id}/invites", new { }))
+            .Content.ReadFromJsonAsync<PlayerInviteDto>();
+        var pc = await factory.CreateAuthenticatedClientAsync(player);
+        await pc.PostAsJsonAsync("/api/invites/consume", new { token = invite!.Token });
+
+        return (gmc, pc, game.Id);
+    }
+
+    private static async Task<Guid> UploadAsync(HttpClient c)
+    {
+        var resp = await c.PostAsJsonAsync("/api/templates", new { yaml = SmallTemplate });
+        resp.StatusCode.Should().Be(HttpStatusCode.OK);
+        var dto = await resp.Content.ReadFromJsonAsync<TemplateDto>();
+        return dto!.Id;
+    }
+
+    [Fact]
+    public async Task UploadTemplate_InvalidYaml_Returns400()
+    {
+        var gm = await factory.CreateAuthenticatedClientAsync("sheet-badyaml@test.com");
+        var resp = await gm.PostAsJsonAsync("/api/templates",
+            new { yaml = "meta: { game: g, sheet_type: crew }\nsections: [ { id: s, fields: [ { id: x, type: bogus } ] } ]" });
+        resp.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task CreateSheet_AsGm_201_AsPlayer_403()
+    {
+        var (gm, player, gameId) = await SetupGameAsync("sheet-cr-gm@test.com", "sheet-cr-p@test.com");
+        var templateId = await UploadAsync(gm);
+
+        var gmResp = await gm.PostAsJsonAsync($"/api/games/{gameId}/sheets",
+            new { templateId, ownerType = "crew", ownerId = (string?)null });
+        gmResp.StatusCode.Should().Be(HttpStatusCode.Created);
+
+        var plResp = await player.PostAsJsonAsync($"/api/games/{gameId}/sheets",
+            new { templateId, ownerType = "crew", ownerId = (string?)null });
+        plResp.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task PatchField_Valid_PersistsAndReturns200()
+    {
+        var (gm, _, gameId) = await SetupGameAsync("sheet-pf-gm@test.com", "sheet-pf-p@test.com");
+        var templateId = await UploadAsync(gm);
+        var inst = await (await gm.PostAsJsonAsync($"/api/games/{gameId}/sheets",
+            new { templateId, ownerType = "crew", ownerId = (string?)null })).Content.ReadFromJsonAsync<SheetInstanceDto>();
+
+        var patch = await gm.PatchAsJsonAsync($"/api/games/{gameId}/sheets/{inst!.Id}/fields",
+            new { fieldPath = "tier", value = 3 });
+        patch.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var got = await (await gm.GetAsync($"/api/games/{gameId}/sheets/{inst.Id}"))
+            .Content.ReadFromJsonAsync<SheetInstanceDto>();
+        got!.Values.Should().ContainSingle(v => v.FieldPath == "tier" && v.Value.GetInt32() == 3);
+    }
+
+    [Fact]
+    public async Task PatchField_OutOfRange_Returns400()
+    {
+        var (gm, _, gameId) = await SetupGameAsync("sheet-oor-gm@test.com", "sheet-oor-p@test.com");
+        var templateId = await UploadAsync(gm);
+        var inst = await (await gm.PostAsJsonAsync($"/api/games/{gameId}/sheets",
+            new { templateId, ownerType = "crew", ownerId = (string?)null })).Content.ReadFromJsonAsync<SheetInstanceDto>();
+
+        var patch = await gm.PatchAsJsonAsync($"/api/games/{gameId}/sheets/{inst!.Id}/fields",
+            new { fieldPath = "tier", value = 99 });
+        patch.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task PatchField_Player_BlockedUntilPlayersCanEdit()
+    {
+        var (gm, player, gameId) = await SetupGameAsync("sheet-pe-gm@test.com", "sheet-pe-p@test.com");
+        var templateId = await UploadAsync(gm);
+        var inst = await (await gm.PostAsJsonAsync($"/api/games/{gameId}/sheets",
+            new { templateId, ownerType = "crew", ownerId = (string?)null })).Content.ReadFromJsonAsync<SheetInstanceDto>();
+
+        var blocked = await player.PatchAsJsonAsync($"/api/games/{gameId}/sheets/{inst!.Id}/fields",
+            new { fieldPath = "tier", value = 1 });
+        blocked.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        await gm.PatchAsJsonAsync($"/api/games/{gameId}/sheets/{inst.Id}/settings", new { playersCanEdit = true });
+
+        var allowed = await player.PatchAsJsonAsync($"/api/games/{gameId}/sheets/{inst.Id}/fields",
+            new { fieldPath = "tier", value = 1 });
+        allowed.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task PatchField_NullValue_DeletesValue()
+    {
+        var (gm, _, gameId) = await SetupGameAsync("sheet-del-gm@test.com", "sheet-del-p@test.com");
+        var templateId = await UploadAsync(gm);
+        var inst = await (await gm.PostAsJsonAsync($"/api/games/{gameId}/sheets",
+            new { templateId, ownerType = "crew", ownerId = (string?)null })).Content.ReadFromJsonAsync<SheetInstanceDto>();
+
+        await gm.PatchAsJsonAsync($"/api/games/{gameId}/sheets/{inst!.Id}/fields", new { fieldPath = "tier", value = 2 });
+        await gm.PatchAsJsonAsync($"/api/games/{gameId}/sheets/{inst.Id}/fields", new { fieldPath = "tier", value = (int?)null });
+
+        var got = await (await gm.GetAsync($"/api/games/{gameId}/sheets/{inst.Id}"))
+            .Content.ReadFromJsonAsync<SheetInstanceDto>();
+        got!.Values.Should().NotContain(v => v.FieldPath == "tier");
+    }
+
+    [Fact]
+    public async Task DeleteTemplate_InUse_Returns409()
+    {
+        var (gm, _, gameId) = await SetupGameAsync("sheet-tu-gm@test.com", "sheet-tu-p@test.com");
+        var templateId = await UploadAsync(gm);
+        await gm.PostAsJsonAsync($"/api/games/{gameId}/sheets",
+            new { templateId, ownerType = "crew", ownerId = (string?)null });
+
+        var resp = await gm.DeleteAsync($"/api/templates/{templateId}");
+        resp.StatusCode.Should().Be(HttpStatusCode.Conflict);
+    }
+}
