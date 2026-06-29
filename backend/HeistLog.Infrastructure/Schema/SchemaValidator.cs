@@ -4,6 +4,125 @@ namespace HeistLog.Infrastructure.Schema;
 
 public static class SchemaValidator
 {
-    // Real rules added in Task 3.
-    public static void Validate(SheetSchema schema) { }
+    private static readonly HashSet<string> AllowedTypes =
+    [
+        "section", "text", "number", "checkbox", "checkbox-group", "radio", "badge-set",
+        "track", "dual-track", "notes", "option-list", "grid", "xp-section", "repeatable",
+    ];
+
+    private static readonly HashSet<string> AllowedColors = ["gold", "blue", "red", "green", "purple"];
+
+    public static void Validate(SheetSchema schema)
+    {
+        if (string.IsNullOrWhiteSpace(schema.Meta.Game))
+            throw new SchemaValidationException("meta.game is required.");
+        if (string.IsNullOrWhiteSpace(schema.Meta.SheetType))
+            throw new SchemaValidationException("meta.sheet_type is required.");
+        if (schema.Sections.Count == 0)
+            throw new SchemaValidationException("Template has no sections.");
+
+        foreach (var section in schema.Sections)
+            ValidateFields(section.Fields, depth: 0);
+    }
+
+    private static void ValidateFields(List<SchemaField> fields, int depth)
+    {
+        if (depth > 10)
+            throw new SchemaValidationException("Section nesting too deep (possible cycle).");
+
+        var ids = new HashSet<string>();
+        foreach (var f in fields)
+        {
+            if (string.IsNullOrWhiteSpace(f.Id))
+                throw new SchemaValidationException("Every field needs an id.");
+            if (!ids.Add(f.Id))
+                throw new SchemaValidationException($"Duplicate id '{f.Id}' in the same group.");
+            if (!AllowedTypes.Contains(f.Type))
+                throw new SchemaValidationException($"Unknown type '{f.Type}' on field '{f.Id}'.");
+
+            ValidateField(f, depth);
+        }
+    }
+
+    private static void ValidateField(SchemaField f, int depth)
+    {
+        switch (f.Type)
+        {
+            case "track":
+                if (f.Max is null) throw Err(f, "track requires 'max'.");
+                break;
+
+            case "dual-track":
+                if (f.Max is null) throw Err(f, "dual-track requires 'max'.");
+                if (f.Left is null || string.IsNullOrWhiteSpace(f.Left.Id) || string.IsNullOrWhiteSpace(f.Left.Label))
+                    throw Err(f, "dual-track requires left{id,label}.");
+                if (f.Right is null || string.IsNullOrWhiteSpace(f.Right.Id) || string.IsNullOrWhiteSpace(f.Right.Label))
+                    throw Err(f, "dual-track requires right{id,label}.");
+                if ((f.Right.Max ?? f.Max) > f.Max)
+                    throw Err(f, "dual-track right.max cannot exceed max.");
+                if (!AllowedColors.Contains(f.Left.Color) || !AllowedColors.Contains(f.Right.Color))
+                    throw Err(f, $"dual-track colors must be one of {string.Join(", ", AllowedColors)}.");
+                break;
+
+            case "checkbox-group":
+                if (f.Count is null) throw Err(f, "checkbox-group requires 'count'.");
+                break;
+
+            case "radio":
+                if (f.Options is null || f.Options.Count == 0) throw Err(f, "radio requires non-empty 'options'.");
+                break;
+
+            case "option-list":
+                if (f.Choices is null || f.Choices.Count == 0) throw Err(f, "option-list requires non-empty 'choices'.");
+                foreach (var c in f.Choices)
+                    if (string.IsNullOrWhiteSpace(c.Id) || string.IsNullOrWhiteSpace(c.Label))
+                        throw Err(f, "each option-list choice needs id and label.");
+                break;
+
+            case "badge-set":
+                if (f.Badges is null || f.Badges.Count == 0) throw Err(f, "badge-set requires non-empty 'badges'.");
+                break;
+
+            case "grid":
+                if (f.Rows is null || f.Cols is null) throw Err(f, "grid requires 'rows' and 'cols'.");
+                foreach (var cell in f.Cells ?? [])
+                    if (cell.Row < 1 || cell.Row > f.Rows || cell.Col < 1 || cell.Col > f.Cols)
+                        throw Err(f, $"grid cell ({cell.Row},{cell.Col}) is out of bounds.");
+                var coords = new HashSet<(int, int)>((f.Cells ?? []).Select(c => (c.Row, c.Col)));
+                foreach (var conn in f.Connections ?? [])
+                {
+                    if (conn.Count != 2 || conn[0].Count != 2 || conn[1].Count != 2)
+                        throw Err(f, "each grid connection must be [[r,c],[r,c]].");
+                    foreach (var pt in conn)
+                        if (!coords.Contains((pt[0], pt[1])))
+                            throw Err(f, $"grid connection references undeclared cell ({pt[0]},{pt[1]}).");
+                }
+                break;
+
+            case "xp-section":
+                if (f.Track is null) throw Err(f, "xp-section requires 'track'.");
+                if (f.Prompts is null || f.Prompts.Count == 0) throw Err(f, "xp-section requires 'prompts'.");
+                foreach (var p in f.Prompts)
+                    if (!string.IsNullOrWhiteSpace(p.BlankId) && !p.Text.Contains($"{{{p.BlankId}}}"))
+                        throw Err(f, $"xp blank '{p.BlankId}' not found as {{{p.BlankId}}} in prompt text.");
+                break;
+
+            case "repeatable":
+                if (f.ItemFields is null || f.ItemFields.Count == 0) throw Err(f, "repeatable requires 'item_fields'.");
+                ValidateFields(f.ItemFields, depth + 1);
+                var itemIds = new HashSet<string>(f.ItemFields.Select(x => x.Id));
+                foreach (var item in f.Items ?? [])
+                    foreach (var key in item.Keys)
+                        if (!itemIds.Contains(key))
+                            throw Err(f, $"repeatable default references unknown sub-field '{key}'.");
+                break;
+
+            case "section":
+                ValidateFields(f.Fields ?? [], depth + 1);
+                break;
+        }
+    }
+
+    private static SchemaValidationException Err(SchemaField f, string msg) =>
+        new($"Field '{f.Id}': {msg}");
 }
