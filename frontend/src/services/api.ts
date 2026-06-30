@@ -99,7 +99,7 @@ export type ConsumeResult =
   | { ok: true; game: GameDto }
   | { ok: false; code: 'invalid' | 'used_or_expired' | 'already_participant' | 'unknown' }
 
-async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
+export async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await fetch(url, {
     credentials: 'include', // send session cookie on every request
     headers: { 'Content-Type': 'application/json' },

@@ -23,6 +23,11 @@ interface SignalRHandlers {
   onGameDeleted?: () => void
   onPlayerRemoved?: (userId: string) => void
   onGameUpdated?: (game: GameDetailDto) => void
+
+  onSheetInstanceCreated?: (p: { instanceId: string; templateName: string; ownerType: string; ownerId: string | null }) => void
+  onSheetInstanceDeleted?: (p: { instanceId: string }) => void
+  onSheetFieldUpdated?: (p: { instanceId: string; fieldPath: string; value: unknown; updatedByUserId: string }) => void
+  onSheetSettingsUpdated?: (p: { instanceId: string; playersCanEdit: boolean }) => void
 }
 
 interface UseSignalROptions {
@@ -79,6 +84,15 @@ export function useSignalR(
       handlersRef.current.onPlayerRemoved?.(userId))
     connection.on('GameUpdated', (game: GameDetailDto) =>
       handlersRef.current.onGameUpdated?.(game))
+
+    connection.on('SheetInstanceCreated', (p: { instanceId: string; templateName: string; ownerType: string; ownerId: string | null }) =>
+      handlersRef.current.onSheetInstanceCreated?.(p))
+    connection.on('SheetInstanceDeleted', (p: { instanceId: string }) =>
+      handlersRef.current.onSheetInstanceDeleted?.(p))
+    connection.on('SheetFieldUpdated', (p: { instanceId: string; fieldPath: string; value: unknown; updatedByUserId: string }) =>
+      handlersRef.current.onSheetFieldUpdated?.(p))
+    connection.on('SheetSettingsUpdated', (p: { instanceId: string; playersCanEdit: boolean }) =>
+      handlersRef.current.onSheetSettingsUpdated?.(p))
 
     const method = options?.joinMethod ?? 'JoinGame'
     const args = options?.joinArgs ?? [gameId]
