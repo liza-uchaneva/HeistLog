@@ -10,6 +10,7 @@ import { GamePage } from './pages/GamePage'
 import { JoinPage } from './pages/JoinPage'
 import { ObservePage } from './pages/ObservePage'
 import { GameEndedPage } from './pages/GameEndedPage'
+import { SheetPage } from './pages/SheetPage'
 
 const queryClient = new QueryClient()
 
@@ -43,6 +44,7 @@ function AppRoutes() {
         <Route element={<ProtectedRoute />}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/game/:id" element={<GamePage />} />
+          <Route path="/game/:id/sheets/:sheetId" element={<SheetPage />} />
           <Route path="/game-ended" element={<GameEndedPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
