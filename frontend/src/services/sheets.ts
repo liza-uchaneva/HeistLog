@@ -57,6 +57,12 @@ export interface TemplateDto {
   createdAt: string
   inUse: boolean
 }
+export interface BundledTemplateDto {
+  name: string
+  game: string
+  sheetType: string
+  fileName: string
+}
 export interface SheetValueWire { fieldPath: string; value: unknown }
 export interface SheetInstanceDto {
   id: string
@@ -91,10 +97,48 @@ export const sheetsApi = {
   deleteTemplate: (id: string) =>
     fetchJson<void>(`/api/templates/${id}`, { method: 'DELETE' }),
 
-  createSheet: (gameId: string, templateId: string, ownerType: 'crew' | 'character', ownerId?: string | null) =>
+  // Validate YAML and get the parsed schema without persisting. Throws Error(message) on 400.
+  previewTemplate: async (yaml: string): Promise<SheetSchema> => {
+    const res = await fetch('/api/templates/preview', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ yaml }),
+    })
+    if (!res.ok) {
+      const message = await res.text().catch(() => '')
+      throw new Error(message || `${res.status} ${res.statusText}`)
+    }
+    return res.json() as Promise<SheetSchema>
+  },
+
+  listBundled: () => fetchJson<BundledTemplateDto[]>('/api/templates/bundled'),
+
+  downloadBundledText: async (fileName: string): Promise<string> => {
+    const res = await fetch(`/api/templates/bundled/${encodeURIComponent(fileName)}`, {
+      credentials: 'include',
+    })
+    if (!res.ok) throw new Error(`${res.status} ${res.statusText}`)
+    return res.text()
+  },
+
+  createSheet: (
+    gameId: string,
+    templateId: string,
+    ownerType: 'crew' | 'character',
+    ownerId?: string | null,
+    initialValues?: SheetValueWire[],
+    playersCanEdit?: boolean,
+  ) =>
     fetchJson<SheetInstanceDto>(`/api/games/${gameId}/sheets`, {
       method: 'POST',
-      body: JSON.stringify({ templateId, ownerType, ownerId: ownerId ?? null }),
+      body: JSON.stringify({
+        templateId,
+        ownerType,
+        ownerId: ownerId ?? null,
+        initialValues: initialValues ?? null,
+        playersCanEdit: playersCanEdit ?? null,
+      }),
     }),
 
   listSheets: (gameId: string) =>
