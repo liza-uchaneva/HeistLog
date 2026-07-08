@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useAuth } from '../hooks/useAuth'
 import { useSignalR } from '../hooks/useSignalR'
 import { api } from '../services/api'
-import { sheetsApi, type SheetSchema, type SheetValueWire } from '../services/sheets'
+import { sheetsApi, type SheetSchema, type SheetValueWire, type SheetInstanceDto } from '../services/sheets'
 import { SheetProvider, useSheet } from '../context/SheetContext'
 import { SheetRenderer } from '../components/sheets/SheetRenderer'
+import { SheetNotes } from '../components/sheets/SheetNotes'
 import { CrewSetupPanel } from '../components/sheets/CrewSetupPanel'
 import { DraftSaveBar } from '../components/sheets/DraftSaveBar'
 
@@ -50,6 +52,7 @@ function DraftEditor({ draft, gameId, onSaved, onDiscard }: {
 
 export function CrewPage() {
   const { id } = useParams<{ id: string }>()
+  const { user } = useAuth()
   const queryClient = useQueryClient()
   const [draft, setDraft] = useState<Draft | null>(null)
   const [confirmingReplace, setConfirmingReplace] = useState(false)
@@ -79,6 +82,20 @@ export function CrewPage() {
     onSheetInstanceCreated: () => { queryClient.invalidateQueries({ queryKey: ['sheets', id] }) },
     onSheetInstanceDeleted: () => { queryClient.invalidateQueries({ queryKey: ['sheets', id] }) },
     onSheetSettingsUpdated: () => { queryClient.invalidateQueries({ queryKey: ['sheet', id, crewSummary?.id] }) },
+    onSheetNoteAdded: (p) => {
+      queryClient.setQueryData<SheetInstanceDto>(['sheet', id, crewSummary?.id], (old) =>
+        old && old.id === p.instanceId
+          ? { ...old, notes: old.notes.some(n => n.id === p.note.id) ? old.notes : [...old.notes, p.note] }
+          : old
+      )
+    },
+    onSheetNoteRemoved: (p) => {
+      queryClient.setQueryData<SheetInstanceDto>(['sheet', id, crewSummary?.id], (old) =>
+        old && old.id === p.instanceId
+          ? { ...old, notes: old.notes.filter(n => n.id !== p.noteId) }
+          : old
+      )
+    },
   })
 
   const liveSchema = useMemo<SheetSchema | null>(
@@ -99,6 +116,15 @@ export function CrewPage() {
     } finally {
       setReplacing(false)
     }
+  }
+
+  // Notes are added/removed via the API; the SignalR handlers above update the cache
+  // (the author always receives their own note event, so no manual cache write is needed here).
+  async function handleAddNote(content: string, visibility: 'Public' | 'Personal') {
+    if (crewSummary) await sheetsApi.addNote(id!, crewSummary.id, content, visibility)
+  }
+  async function handleDeleteNote(noteId: string) {
+    if (crewSummary) await sheetsApi.deleteNote(id!, crewSummary.id, noteId)
   }
 
   // State 4: a live crew sheet exists.
@@ -147,6 +173,13 @@ export function CrewPage() {
         >
           <SheetRenderer />
         </SheetProvider>
+        <SheetNotes
+          notes={crew.notes}
+          currentUserId={user?.id ?? ''}
+          isGm={isGm}
+          onAddNote={handleAddNote}
+          onDeleteNote={handleDeleteNote}
+        />
       </div>
     )
   }
