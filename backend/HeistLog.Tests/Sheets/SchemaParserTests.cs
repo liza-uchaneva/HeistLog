@@ -14,7 +14,7 @@ public class SchemaParserTests
     {
         var yaml = """
             meta:
-              game: "Blades in the Dark"
+              game: "HeistLog"
               sheet_type: crew
               version: "1.0"
             sections:
@@ -26,7 +26,7 @@ public class SchemaParserTests
 
         var schema = _parser.Parse(yaml);
 
-        schema.Meta.Game.Should().Be("Blades in the Dark");
+        schema.Meta.Game.Should().Be("HeistLog");
         schema.Meta.SheetType.Should().Be("crew");
         schema.Sections.Should().HaveCount(1);
         schema.Sections[0].Fields[0].Type.Should().Be("text");
@@ -36,7 +36,7 @@ public class SchemaParserTests
     public void ToJson_FromJson_RoundTrips()
     {
         var yaml = """
-            meta: { game: "BitD", sheet_type: crew, version: "1.0" }
+            meta: { game: "HeistLog", sheet_type: crew, version: "1.0" }
             sections:
               - id: s1
                 fields:
@@ -55,31 +55,31 @@ public class SchemaParserTests
     public void Parse_DualTrackAndChoices_BindsCorrectly()
     {
         var yaml = """
-            meta: { game: BitD, sheet_type: crew, version: "1.0" }
+            meta: { game: HeistLog, sheet_type: reference, version: "1.0" }
             sections:
               - id: s
                 fields:
-                  - id: reputation
+                  - id: meter
                     type: dual-track
                     max: 12
-                    left:  { id: rep, label: REP, color: gold }
-                    right: { id: turf, label: TURF, max: 6, color: blue }
-                  - id: hold
+                    left:  { id: alpha, label: ALPHA, color: gold }
+                    right: { id: beta, label: BETA, max: 6, color: blue }
+                  - id: state
                     type: radio
-                    options: [Weak, Strong]
-                  - id: abilities
+                    options: [Idle, Busy]
+                  - id: perks
                     type: option-list
                     choices:
-                      - { id: deadly, label: Deadly, description: "harm +1" }
-                      - { id: veteran, label: Veteran, count: 2 }
+                      - { id: first, label: First, description: "a perk" }
+                      - { id: second, label: Second, count: 2 }
             """;
 
         var schema = _parser.Parse(yaml);
         var fields = schema.Sections[0].Fields;
 
-        fields[0].Left!.Id.Should().Be("rep");
+        fields[0].Left!.Id.Should().Be("alpha");
         fields[0].Right!.Max.Should().Be(6);
-        fields[1].Options.Should().Equal("Weak", "Strong");
+        fields[1].Options.Should().Equal("Idle", "Busy");
         fields[2].Choices.Should().HaveCount(2);
         fields[2].Choices![1].Count.Should().Be(2);
     }

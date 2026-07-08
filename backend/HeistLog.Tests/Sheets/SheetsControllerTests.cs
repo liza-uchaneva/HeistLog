@@ -11,12 +11,12 @@ public class SheetsControllerTests(TestWebApplicationFactory factory)
     : IClassFixture<TestWebApplicationFactory>
 {
     private const string SmallTemplate = """
-        meta: { game: BitD, sheet_type: crew, version: "1.0" }
+        meta: { game: HeistLog, sheet_type: reference, version: "1.0" }
         sections:
           - id: status
             fields:
-              - { id: tier, label: TIER, type: track, max: 4 }
-              - { id: hold, label: HOLD, type: radio, options: [Weak, Strong] }
+              - { id: level, label: LEVEL, type: track, max: 4 }
+              - { id: state, label: STATE, type: radio, options: [Idle, Busy] }
         """;
 
     private async Task<(HttpClient gm, HttpClient player, Guid gameId)> SetupGameAsync(string gm, string player)
@@ -75,12 +75,12 @@ public class SheetsControllerTests(TestWebApplicationFactory factory)
             new { templateId, ownerType = "crew", ownerId = (string?)null })).Content.ReadFromJsonAsync<SheetInstanceDto>();
 
         var patch = await gm.PatchAsJsonAsync($"/api/games/{gameId}/sheets/{inst!.Id}/fields",
-            new { fieldPath = "tier", value = 3 });
+            new { fieldPath = "level", value = 3 });
         patch.StatusCode.Should().Be(HttpStatusCode.OK);
 
         var got = await (await gm.GetAsync($"/api/games/{gameId}/sheets/{inst.Id}"))
             .Content.ReadFromJsonAsync<SheetInstanceDto>();
-        got!.Values.Should().ContainSingle(v => v.FieldPath == "tier" && v.Value.GetInt32() == 3);
+        got!.Values.Should().ContainSingle(v => v.FieldPath == "level" && v.Value.GetInt32() == 3);
     }
 
     [Fact]
@@ -92,7 +92,7 @@ public class SheetsControllerTests(TestWebApplicationFactory factory)
             new { templateId, ownerType = "crew", ownerId = (string?)null })).Content.ReadFromJsonAsync<SheetInstanceDto>();
 
         var patch = await gm.PatchAsJsonAsync($"/api/games/{gameId}/sheets/{inst!.Id}/fields",
-            new { fieldPath = "tier", value = 99 });
+            new { fieldPath = "level", value = 99 });
         patch.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
@@ -105,13 +105,13 @@ public class SheetsControllerTests(TestWebApplicationFactory factory)
             new { templateId, ownerType = "crew", ownerId = (string?)null })).Content.ReadFromJsonAsync<SheetInstanceDto>();
 
         var blocked = await player.PatchAsJsonAsync($"/api/games/{gameId}/sheets/{inst!.Id}/fields",
-            new { fieldPath = "tier", value = 1 });
+            new { fieldPath = "level", value = 1 });
         blocked.StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
         await gm.PatchAsJsonAsync($"/api/games/{gameId}/sheets/{inst.Id}/settings", new { playersCanEdit = true });
 
         var allowed = await player.PatchAsJsonAsync($"/api/games/{gameId}/sheets/{inst.Id}/fields",
-            new { fieldPath = "tier", value = 1 });
+            new { fieldPath = "level", value = 1 });
         allowed.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
@@ -123,12 +123,12 @@ public class SheetsControllerTests(TestWebApplicationFactory factory)
         var inst = await (await gm.PostAsJsonAsync($"/api/games/{gameId}/sheets",
             new { templateId, ownerType = "crew", ownerId = (string?)null })).Content.ReadFromJsonAsync<SheetInstanceDto>();
 
-        await gm.PatchAsJsonAsync($"/api/games/{gameId}/sheets/{inst!.Id}/fields", new { fieldPath = "tier", value = 2 });
-        await gm.PatchAsJsonAsync($"/api/games/{gameId}/sheets/{inst.Id}/fields", new { fieldPath = "tier", value = (int?)null });
+        await gm.PatchAsJsonAsync($"/api/games/{gameId}/sheets/{inst!.Id}/fields", new { fieldPath = "level", value = 2 });
+        await gm.PatchAsJsonAsync($"/api/games/{gameId}/sheets/{inst.Id}/fields", new { fieldPath = "level", value = (int?)null });
 
         var got = await (await gm.GetAsync($"/api/games/{gameId}/sheets/{inst.Id}"))
             .Content.ReadFromJsonAsync<SheetInstanceDto>();
-        got!.Values.Should().NotContain(v => v.FieldPath == "tier");
+        got!.Values.Should().NotContain(v => v.FieldPath == "level");
     }
 
     [Fact]
@@ -168,23 +168,23 @@ public class SheetsControllerTests(TestWebApplicationFactory factory)
     }
 
     [Fact]
-    public async Task BundledTemplates_List_ContainsShadowsCrew()
+    public async Task BundledTemplates_List_ContainsReference()
     {
         var gm = await factory.CreateAuthenticatedClientAsync("bundled-list@test.com");
         var list = await (await gm.GetAsync("/api/templates/bundled"))
             .Content.ReadFromJsonAsync<List<BundledTemplateDto>>();
         list.Should().NotBeNull();
-        list!.Should().Contain(b => b.FileName == "bitd-shadows-crew.yaml" && b.Game == "Blades in the Dark");
+        list!.Should().Contain(b => b.FileName == "heistlog-field-reference.yaml" && b.Game == "HeistLog");
     }
 
     [Fact]
     public async Task BundledTemplates_Download_ReturnsYaml()
     {
         var gm = await factory.CreateAuthenticatedClientAsync("bundled-dl@test.com");
-        var resp = await gm.GetAsync("/api/templates/bundled/bitd-shadows-crew.yaml");
+        var resp = await gm.GetAsync("/api/templates/bundled/heistlog-field-reference.yaml");
         resp.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await resp.Content.ReadAsStringAsync();
-        body.Should().Contain("Blades in the Dark");
+        body.Should().Contain("game: HeistLog");
     }
 
     [Fact]
@@ -207,12 +207,12 @@ public class SheetsControllerTests(TestWebApplicationFactory factory)
             ownerType = "crew",
             ownerId = (string?)null,
             playersCanEdit = true,
-            initialValues = new[] { new { fieldPath = "tier", value = (object)2 } },
+            initialValues = new[] { new { fieldPath = "level", value = (object)2 } },
         });
         resp.StatusCode.Should().Be(HttpStatusCode.Created);
         var dto = await resp.Content.ReadFromJsonAsync<SheetInstanceDto>();
         dto!.PlayersCanEdit.Should().BeTrue();
-        dto.Values.Should().ContainSingle(v => v.FieldPath == "tier" && v.Value.GetInt32() == 2);
+        dto.Values.Should().ContainSingle(v => v.FieldPath == "level" && v.Value.GetInt32() == 2);
     }
 
     [Fact]
@@ -226,7 +226,7 @@ public class SheetsControllerTests(TestWebApplicationFactory factory)
             templateId,
             ownerType = "crew",
             ownerId = (string?)null,
-            initialValues = new[] { new { fieldPath = "tier", value = (object)99 } }, // max is 4
+            initialValues = new[] { new { fieldPath = "level", value = (object)99 } }, // max is 4
         });
         resp.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
