@@ -84,6 +84,40 @@ public class SheetsController(ISheetService sheets, IHubContext<GameHub> hub) : 
         catch (KeyNotFoundException) { return NotFound(); }
     }
 
+    [HttpPost("{id:guid}/notes")]
+    public async Task<IActionResult> AddNote(Guid gameId, Guid id, [FromBody] CreateNoteRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Content)) return BadRequest("Content is required.");
+        try
+        {
+            var note = await sheets.AddNoteAsync(gameId, id, UserId, request.Content, request.Visibility);
+            if (note.Visibility == "Public")
+                await BroadcastAll(gameId, "SheetNoteAdded", new { instanceId = id, note });
+            else // Personal — only the author sees it
+                await hub.Clients.User(note.AuthorId).SendAsync("SheetNoteAdded", new { instanceId = id, note });
+            return CreatedAtAction(nameof(AddNote), new { gameId, id }, note);
+        }
+        catch (ArgumentException ex) { return BadRequest(ex.Message); }
+        catch (UnauthorizedAccessException) { return Forbid(); }
+        catch (KeyNotFoundException) { return NotFound(); }
+    }
+
+    [HttpDelete("{id:guid}/notes/{noteId:guid}")]
+    public async Task<IActionResult> DeleteNote(Guid gameId, Guid id, Guid noteId)
+    {
+        try
+        {
+            var result = await sheets.DeleteNoteAsync(gameId, id, noteId, UserId);
+            if (result.Visibility == "Public")
+                await BroadcastAll(gameId, "SheetNoteRemoved", new { instanceId = id, noteId });
+            else // Personal
+                await hub.Clients.User(result.AuthorId).SendAsync("SheetNoteRemoved", new { instanceId = id, noteId });
+            return NoContent();
+        }
+        catch (UnauthorizedAccessException) { return Forbid(); }
+        catch (KeyNotFoundException) { return NotFound(); }
+    }
+
     [HttpPatch("{id:guid}/fields")]
     public async Task<IActionResult> PatchField(Guid gameId, Guid id, [FromBody] PatchFieldRequest req)
     {

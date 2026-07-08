@@ -10,7 +10,8 @@ public record SheetValueDto(string FieldPath, JsonElement Value);
 public record SheetInstanceDto(
     Guid Id, Guid GameId, Guid TemplateId, string TemplateName,
     string OwnerType, string? OwnerId, bool PlayersCanEdit,
-    string SchemaJson, IReadOnlyList<SheetValueDto> Values);
+    string SchemaJson, IReadOnlyList<SheetValueDto> Values,
+    IReadOnlyList<EntityNoteDto> Notes);
 
 public record SheetInstanceSummaryDto(
     Guid Id, string TemplateName, string OwnerType, string? OwnerId, bool PlayersCanEdit);

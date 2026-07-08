@@ -23,13 +23,25 @@ public class SheetService(AppDbContext db, ISchemaParser parser, IFieldPathResol
         if (!ok) throw new UnauthorizedAccessException();
     }
 
-    private async Task<SheetInstance> GetInstanceEntityAsync(Guid gameId, Guid instanceId, bool withValues)
+    private async Task<SheetInstance> GetInstanceEntityAsync(Guid gameId, Guid instanceId, bool withValues, bool withNotes = false)
     {
         var query = db.SheetInstances.Include(i => i.Template).AsQueryable();
         if (withValues) query = query.Include(i => i.Values);
+        if (withNotes) query = query.Include(i => i.Notes).ThenInclude(n => n.Author);
         return await query.FirstOrDefaultAsync(i => i.Id == instanceId && i.GameId == gameId)
             ?? throw new KeyNotFoundException();
     }
+
+    private static IReadOnlyList<EntityNoteDto> FilterNotes(IEnumerable<SheetNote> notes, string userId)
+        => notes
+            .Where(n => n.Visibility == NoteVisibility.Public ||
+                        (n.Visibility == NoteVisibility.Personal && n.AuthorId == userId))
+            .OrderBy(n => n.CreatedAt)
+            .Select(n => new EntityNoteDto(
+                n.Id, n.Content, n.Visibility.ToString(),
+                n.AuthorId, n.Author.DisplayName, n.CreatedAt))
+            .ToList()
+            .AsReadOnly();
 
     public async Task<SheetInstanceDto> CreateInstanceAsync(
         Guid gameId, string userId, Guid templateId, string ownerType, string? ownerId,
@@ -76,7 +88,7 @@ public class SheetService(AppDbContext db, ISchemaParser parser, IFieldPathResol
         db.SheetInstances.Add(inst);
         await db.SaveChangesAsync();
 
-        return ToDto(inst, t.Name, valueDtos);
+        return ToDto(inst, t.Name, valueDtos, []);
     }
 
     public async Task<IReadOnlyList<SheetInstanceSummaryDto>> ListInstancesAsync(Guid gameId, string userId)
@@ -93,9 +105,10 @@ public class SheetService(AppDbContext db, ISchemaParser parser, IFieldPathResol
     public async Task<SheetInstanceDto> GetInstanceAsync(Guid gameId, Guid instanceId, string userId)
     {
         await EnsureParticipantAsync(gameId, userId);
-        var inst = await GetInstanceEntityAsync(gameId, instanceId, withValues: true);
+        var inst = await GetInstanceEntityAsync(gameId, instanceId, withValues: true, withNotes: true);
         var values = inst.Values.Select(ToValueDto).ToList();
-        return ToDto(inst, inst.Template.Name, values);
+        var notes = FilterNotes(inst.Notes, userId);
+        return ToDto(inst, inst.Template.Name, values, notes);
     }
 
     public async Task DeleteInstanceAsync(Guid gameId, Guid instanceId, string userId)
@@ -171,7 +184,59 @@ public class SheetService(AppDbContext db, ISchemaParser parser, IFieldPathResol
     private static SheetValueDto ToValueDto(SheetValue v) =>
         new(v.FieldPath, JsonDocument.Parse(v.ValueJson).RootElement.Clone());
 
-    private static SheetInstanceDto ToDto(SheetInstance i, string templateName, IReadOnlyList<SheetValueDto> values) =>
+    private static SheetInstanceDto ToDto(SheetInstance i, string templateName,
+        IReadOnlyList<SheetValueDto> values, IReadOnlyList<EntityNoteDto> notes) =>
         new(i.Id, i.GameId, i.TemplateId, templateName, i.OwnerType, i.OwnerId, i.PlayersCanEdit,
-            i.TemplateSchemaSnapshot, values);
+            i.TemplateSchemaSnapshot, values, notes);
+
+    public async Task<EntityNoteDto> AddNoteAsync(
+        Guid gameId, Guid instanceId, string userId, string content, string visibility)
+    {
+        await EnsureParticipantAsync(gameId, userId);
+        _ = await GetInstanceEntityAsync(gameId, instanceId, withValues: false);   // ensures instance is in this game
+
+        if (!Enum.TryParse<NoteVisibility>(visibility, ignoreCase: true, out var vis))
+            throw new ArgumentException($"Invalid visibility: {visibility}");
+
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId)
+            ?? throw new KeyNotFoundException();
+
+        var note = new SheetNote
+        {
+            Id = Guid.NewGuid(),
+            InstanceId = instanceId,
+            AuthorId = userId,
+            Content = content,
+            Visibility = vis,
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+        db.SheetNotes.Add(note);
+        await db.SaveChangesAsync();
+
+        return new EntityNoteDto(note.Id, note.Content, note.Visibility.ToString(),
+            note.AuthorId, user.DisplayName, note.CreatedAt);
+    }
+
+    public async Task<EntityNoteDeleteResult> DeleteNoteAsync(
+        Guid gameId, Guid instanceId, Guid noteId, string userId)
+    {
+        await EnsureParticipantAsync(gameId, userId);
+        _ = await GetInstanceEntityAsync(gameId, instanceId, withValues: false);   // ensures instance is in this game
+
+        var isGm = await db.GameParticipants
+            .AnyAsync(p => p.GameId == gameId && p.UserId == userId && p.Role == GameRole.GM);
+
+        var note = await db.SheetNotes
+            .FirstOrDefaultAsync(n => n.Id == noteId && n.InstanceId == instanceId)
+            ?? throw new KeyNotFoundException();
+
+        if (note.AuthorId != userId && !isGm) throw new UnauthorizedAccessException();
+
+        var result = new EntityNoteDeleteResult(
+            note.Id, note.InstanceId, note.Visibility.ToString(), note.AuthorId);
+
+        db.SheetNotes.Remove(note);
+        await db.SaveChangesAsync();
+        return result;
+    }
 }

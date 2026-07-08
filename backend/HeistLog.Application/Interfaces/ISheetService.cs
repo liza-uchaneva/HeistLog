@@ -13,6 +13,9 @@ public interface ISheetService
     Task DeleteInstanceAsync(Guid gameId, Guid instanceId, string userId);
     Task<bool> SetPlayersCanEditAsync(Guid gameId, Guid instanceId, string userId, bool value);
 
+    Task<EntityNoteDto> AddNoteAsync(Guid gameId, Guid instanceId, string userId, string content, string visibility);
+    Task<EntityNoteDeleteResult> DeleteNoteAsync(Guid gameId, Guid instanceId, Guid noteId, string userId);
+
     /// <summary>
     /// Validates and applies a single field change. value=null deletes the value.
     /// Returns the (instanceId, fieldPath, value) to broadcast. Throws ArgumentException on

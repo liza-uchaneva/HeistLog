@@ -230,4 +230,61 @@ public class SheetsControllerTests(TestWebApplicationFactory factory)
         });
         resp.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
+
+    private async Task<Guid> CreateCrewAsync(HttpClient gm, Guid gameId)
+    {
+        var templateId = await UploadAsync(gm);
+        var inst = await (await gm.PostAsJsonAsync($"/api/games/{gameId}/sheets",
+            new { templateId, ownerType = "crew", ownerId = (string?)null })).Content.ReadFromJsonAsync<SheetInstanceDto>();
+        return inst!.Id;
+    }
+
+    [Fact]
+    public async Task SheetNotes_AddPublic_VisibleToAllParticipants()
+    {
+        var (gm, player, gameId) = await SetupGameAsync("note-pub-gm@test.com", "note-pub-p@test.com");
+        var instId = await CreateCrewAsync(gm, gameId);
+
+        var add = await player.PostAsJsonAsync($"/api/games/{gameId}/sheets/{instId}/notes",
+            new { content = "watch the Red Sashes", visibility = "Public" });
+        add.StatusCode.Should().Be(HttpStatusCode.Created);
+
+        var got = await (await gm.GetAsync($"/api/games/{gameId}/sheets/{instId}"))
+            .Content.ReadFromJsonAsync<SheetInstanceDto>();
+        got!.Notes.Should().ContainSingle(n => n.Content == "watch the Red Sashes" && n.AuthorDisplayName == "Test User");
+    }
+
+    [Fact]
+    public async Task SheetNotes_Personal_OnlyVisibleToAuthor()
+    {
+        var (gm, player, gameId) = await SetupGameAsync("note-pers-gm@test.com", "note-pers-p@test.com");
+        var instId = await CreateCrewAsync(gm, gameId);
+
+        await player.PostAsJsonAsync($"/api/games/{gameId}/sheets/{instId}/notes",
+            new { content = "secret", visibility = "Personal" });
+
+        var gmView = await (await gm.GetAsync($"/api/games/{gameId}/sheets/{instId}"))
+            .Content.ReadFromJsonAsync<SheetInstanceDto>();
+        gmView!.Notes.Should().NotContain(n => n.Content == "secret");
+
+        var playerView = await (await player.GetAsync($"/api/games/{gameId}/sheets/{instId}"))
+            .Content.ReadFromJsonAsync<SheetInstanceDto>();
+        playerView!.Notes.Should().ContainSingle(n => n.Content == "secret");
+    }
+
+    [Fact]
+    public async Task SheetNotes_Delete_NonAuthorNonGm_Forbidden_AuthorCan()
+    {
+        var (gm, player, gameId) = await SetupGameAsync("note-del-gm@test.com", "note-del-p@test.com");
+        var instId = await CreateCrewAsync(gm, gameId);
+
+        var note = await (await gm.PostAsJsonAsync($"/api/games/{gameId}/sheets/{instId}/notes",
+            new { content = "gm note", visibility = "Public" })).Content.ReadFromJsonAsync<EntityNoteDto>();
+
+        var del = await player.DeleteAsync($"/api/games/{gameId}/sheets/{instId}/notes/{note!.Id}");
+        del.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        var delAuthor = await gm.DeleteAsync($"/api/games/{gameId}/sheets/{instId}/notes/{note.Id}");
+        delAuthor.StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
 }
