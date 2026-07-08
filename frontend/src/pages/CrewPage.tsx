@@ -1,0 +1,128 @@
+import { useMemo, useState } from 'react'
+import { useParams } from 'react-router-dom'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSignalR } from '../hooks/useSignalR'
+import { api } from '../services/api'
+import { sheetsApi, type SheetSchema, type SheetValueWire } from '../services/sheets'
+import { SheetProvider, useSheet } from '../context/SheetContext'
+import { SheetRenderer } from '../components/sheets/SheetRenderer'
+import { CrewSetupPanel } from '../components/sheets/CrewSetupPanel'
+import { DraftSaveBar } from '../components/sheets/DraftSaveBar'
+
+interface Draft {
+  yaml: string
+  schema: SheetSchema
+}
+
+// Rendered inside the draft SheetProvider so it can read the draft values on Save.
+function DraftEditor({ draft, gameId, onSaved, onDiscard }: {
+  draft: Draft
+  gameId: string
+  onSaved: () => void
+  onDiscard: () => void
+}) {
+  const { values } = useSheet()
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function handleSave() {
+    setSaving(true)
+    setError(null)
+    try {
+      const template = await sheetsApi.uploadTemplate(draft.yaml)
+      const initialValues: SheetValueWire[] = [...values.entries()].map(([fieldPath, value]) => ({ fieldPath, value }))
+      await sheetsApi.createSheet(gameId, template.id, 'crew', null, initialValues, true)
+      onSaved()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save the crew sheet.')
+      setSaving(false)
+    }
+  }
+
+  return (
+    <>
+      <SheetRenderer />
+      {error && <div className="mt-2 text-[10px] text-hl-subtle">{error}</div>}
+      <DraftSaveBar saving={saving} onSave={handleSave} onDiscard={onDiscard} />
+    </>
+  )
+}
+
+export function CrewPage() {
+  const { id } = useParams<{ id: string }>()
+  const queryClient = useQueryClient()
+  const [draft, setDraft] = useState<Draft | null>(null)
+
+  const { data: game } = useQuery({
+    queryKey: ['game', id],
+    queryFn: () => api.getGame(id!),
+    enabled: !!id,
+  })
+  const isGm = game?.myRole === 'GM'
+
+  const { data: sheets = [] } = useQuery({
+    queryKey: ['sheets', id],
+    queryFn: () => sheetsApi.listSheets(id!),
+    enabled: !!id,
+  })
+  const crewSummary = sheets.find(s => s.ownerType === 'crew')
+
+  const { data: crew } = useQuery({
+    queryKey: ['sheet', id, crewSummary?.id],
+    queryFn: () => sheetsApi.getSheet(id!, crewSummary!.id),
+    enabled: !!id && !!crewSummary,
+  })
+
+  useSignalR(id!, {
+    onSheetInstanceCreated: () => { queryClient.invalidateQueries({ queryKey: ['sheets', id] }) },
+    onSheetInstanceDeleted: () => { queryClient.invalidateQueries({ queryKey: ['sheets', id] }) },
+    onSheetSettingsUpdated: () => { queryClient.invalidateQueries({ queryKey: ['sheet', id, crewSummary?.id] }) },
+  })
+
+  const liveSchema = useMemo<SheetSchema | null>(
+    () => (crew ? (JSON.parse(crew.schemaJson) as SheetSchema) : null),
+    [crew]
+  )
+  const canEditLive = crew ? (isGm || crew.playersCanEdit) : false
+
+  // State 4: a live crew sheet exists.
+  if (crewSummary) {
+    if (!crew || !liveSchema) return <div className="p-4 text-xs text-hl-muted">Loading crew sheet…</div>
+    return (
+      <SheetProvider
+        gameId={id!}
+        instanceId={crew.id}
+        schema={liveSchema}
+        initialValues={crew.values}
+        canEdit={canEditLive}
+      >
+        <SheetRenderer />
+      </SheetProvider>
+    )
+  }
+
+  // State 3: GM is editing an uploaded draft (nothing persisted yet).
+  if (draft) {
+    return (
+      <SheetProvider gameId={id!} schema={draft.schema} initialValues={[]} canEdit>
+        <DraftEditor
+          draft={draft}
+          gameId={id!}
+          onSaved={() => {
+            setDraft(null)
+            queryClient.invalidateQueries({ queryKey: ['sheets', id] })
+          }}
+          onDiscard={() => setDraft(null)}
+        />
+      </SheetProvider>
+    )
+  }
+
+  // State 1: no crew yet, GM → setup panel.
+  if (isGm) {
+    return <CrewSetupPanel onDraftReady={(yaml, schema) => setDraft({ yaml, schema })} />
+  }
+
+  // State 2: no crew yet, player.
+  return <div className="p-4 text-xs text-hl-muted">The GM hasn&apos;t set up the crew sheet yet.</div>
+}
