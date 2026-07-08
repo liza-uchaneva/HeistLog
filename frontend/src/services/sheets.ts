@@ -1,5 +1,5 @@
 // frontend/src/services/sheets.ts
-import { fetchJson } from './api'
+import { fetchJson, type EntityNoteDto } from './api'
 
 // ---- schema types (mirror of the backend SchemaModels, camelCase JSON) ----
 
@@ -74,6 +74,7 @@ export interface SheetInstanceDto {
   playersCanEdit: boolean
   schemaJson: string
   values: SheetValueWire[]
+  notes: EntityNoteDto[]
 }
 export interface SheetInstanceSummaryDto {
   id: string
@@ -149,6 +150,15 @@ export const sheetsApi = {
 
   deleteSheet: (gameId: string, id: string) =>
     fetchJson<void>(`/api/games/${gameId}/sheets/${id}`, { method: 'DELETE' }),
+
+  addNote: (gameId: string, instanceId: string, content: string, visibility: 'Public' | 'Personal') =>
+    fetchJson<EntityNoteDto>(`/api/games/${gameId}/sheets/${instanceId}/notes`, {
+      method: 'POST',
+      body: JSON.stringify({ content, visibility }),
+    }),
+
+  deleteNote: (gameId: string, instanceId: string, noteId: string) =>
+    fetchJson<void>(`/api/games/${gameId}/sheets/${instanceId}/notes/${noteId}`, { method: 'DELETE' }),
 
   setSheetSettings: (gameId: string, id: string, playersCanEdit: boolean) =>
     fetchJson<{ playersCanEdit: boolean }>(`/api/games/${gameId}/sheets/${id}/settings`, {

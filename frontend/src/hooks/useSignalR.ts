@@ -28,6 +28,8 @@ interface SignalRHandlers {
   onSheetInstanceDeleted?: (p: { instanceId: string }) => void
   onSheetFieldUpdated?: (p: { instanceId: string; fieldPath: string; value: unknown; updatedByUserId: string }) => void
   onSheetSettingsUpdated?: (p: { instanceId: string; playersCanEdit: boolean }) => void
+  onSheetNoteAdded?: (p: { instanceId: string; note: EntityNoteDto }) => void
+  onSheetNoteRemoved?: (p: { instanceId: string; noteId: string }) => void
 }
 
 interface UseSignalROptions {
@@ -93,6 +95,10 @@ export function useSignalR(
       handlersRef.current.onSheetFieldUpdated?.(p))
     connection.on('SheetSettingsUpdated', (p: { instanceId: string; playersCanEdit: boolean }) =>
       handlersRef.current.onSheetSettingsUpdated?.(p))
+    connection.on('SheetNoteAdded', (p: { instanceId: string; note: EntityNoteDto }) =>
+      handlersRef.current.onSheetNoteAdded?.(p))
+    connection.on('SheetNoteRemoved', (p: { instanceId: string; noteId: string }) =>
+      handlersRef.current.onSheetNoteRemoved?.(p))
 
     const method = options?.joinMethod ?? 'JoinGame'
     const args = options?.joinArgs ?? [gameId]
