@@ -52,6 +52,8 @@ export function CrewPage() {
   const { id } = useParams<{ id: string }>()
   const queryClient = useQueryClient()
   const [draft, setDraft] = useState<Draft | null>(null)
+  const [confirmingReplace, setConfirmingReplace] = useState(false)
+  const [replacing, setReplacing] = useState(false)
 
   const { data: game } = useQuery({
     queryKey: ['game', id],
@@ -85,19 +87,67 @@ export function CrewPage() {
   )
   const canEditLive = crew ? (isGm || crew.playersCanEdit) : false
 
+  // GM replaces the crew sheet: deletes the current instance (and all its data), then the
+  // page falls back to the setup panel to upload a fresh one.
+  async function handleReplace() {
+    if (!crewSummary) return
+    setReplacing(true)
+    try {
+      await sheetsApi.deleteSheet(id!, crewSummary.id)
+      setConfirmingReplace(false)
+      queryClient.invalidateQueries({ queryKey: ['sheets', id] })
+    } finally {
+      setReplacing(false)
+    }
+  }
+
   // State 4: a live crew sheet exists.
   if (crewSummary) {
     if (!crew || !liveSchema) return <div className="p-4 text-xs text-hl-muted">Loading crew sheet…</div>
     return (
-      <SheetProvider
-        gameId={id!}
-        instanceId={crew.id}
-        schema={liveSchema}
-        initialValues={crew.values}
-        canEdit={canEditLive}
-      >
-        <SheetRenderer />
-      </SheetProvider>
+      <div className="flex flex-col gap-2">
+        {isGm && (
+          <div className="flex items-center justify-end gap-2 text-[10px]">
+            {confirmingReplace ? (
+              <>
+                <span className="mr-auto text-hl-subtle">
+                  This deletes the current crew sheet and all its data. This can&apos;t be undone.
+                </span>
+                <button
+                  onClick={() => setConfirmingReplace(false)}
+                  disabled={replacing}
+                  className="rounded-full px-3 py-1 text-hl-muted hover:text-hl-text-2 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleReplace}
+                  disabled={replacing}
+                  className="rounded-full border border-hl-red-border bg-hl-red-bg px-3 py-1 text-hl-red transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {replacing ? 'Deleting…' : 'Delete & upload new'}
+                </button>
+              </>
+            ) : (
+              <button
+                onClick={() => setConfirmingReplace(true)}
+                className="rounded-full px-3 py-1 text-hl-muted hover:text-hl-text-2 transition-colors cursor-pointer"
+              >
+                Replace crew sheet
+              </button>
+            )}
+          </div>
+        )}
+        <SheetProvider
+          gameId={id!}
+          instanceId={crew.id}
+          schema={liveSchema}
+          initialValues={crew.values}
+          canEdit={canEditLive}
+        >
+          <SheetRenderer />
+        </SheetProvider>
+      </div>
     )
   }
 
