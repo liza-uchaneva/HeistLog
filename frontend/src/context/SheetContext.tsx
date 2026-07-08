@@ -30,7 +30,7 @@ export function useField(path: string) {
 
 interface SheetProviderProps {
   gameId: string
-  instanceId: string
+  instanceId?: string        // undefined = draft mode (edits stay local, no network)
   schema: SheetSchema
   initialValues: SheetValueWire[]
   canEdit: boolean
@@ -54,7 +54,8 @@ export function SheetProvider({ gameId, instanceId, schema, initialValues, canEd
   }, [])
 
   const updateField = useCallback((path: string, value: unknown | null) => {
-    applyLocal(path, value)                              // optimistic
+    applyLocal(path, value)                              // optimistic / draft-local
+    if (!instanceId) return                              // draft mode: never hits the network
     sheetsApi.patchField(gameId, instanceId, path, value).catch((err: unknown) => {
       if (import.meta.env.DEV) console.error('patchField failed', err)
     })
