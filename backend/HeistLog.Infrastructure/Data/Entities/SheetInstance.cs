@@ -13,4 +13,5 @@ public class SheetInstance
     public bool PlayersCanEdit { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public List<SheetValue> Values { get; set; } = [];
+    public List<SheetNote> Notes { get; set; } = [];
 }

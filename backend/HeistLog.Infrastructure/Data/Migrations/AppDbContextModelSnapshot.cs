@@ -320,6 +320,39 @@ namespace HeistLog.Infrastructure.Data.Migrations
                     b.ToTable("SheetInstances");
                 });
 
+            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.SheetNote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AuthorId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("InstanceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Visibility")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuthorId");
+
+                    b.HasIndex("InstanceId");
+
+                    b.ToTable("SheetNotes");
+                });
+
             modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.SheetTemplate", b =>
                 {
                     b.Property<Guid>("Id")
@@ -761,6 +794,25 @@ namespace HeistLog.Infrastructure.Data.Migrations
                     b.Navigation("Template");
                 });
 
+            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.SheetNote", b =>
+                {
+                    b.HasOne("HeistLog.Infrastructure.Identity.ApplicationUser", "Author")
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("HeistLog.Infrastructure.Data.Entities.SheetInstance", "Instance")
+                        .WithMany("Notes")
+                        .HasForeignKey("InstanceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Author");
+
+                    b.Navigation("Instance");
+                });
+
             modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.SheetValue", b =>
                 {
                     b.HasOne("HeistLog.Infrastructure.Data.Entities.SheetInstance", "Instance")
@@ -845,6 +897,8 @@ namespace HeistLog.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.SheetInstance", b =>
                 {
+                    b.Navigation("Notes");
+
                     b.Navigation("Values");
                 });
 #pragma warning restore 612, 618

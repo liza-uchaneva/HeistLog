@@ -20,6 +20,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<SheetTemplate> SheetTemplates { get; set; } = null!;
     public DbSet<SheetInstance> SheetInstances { get; set; } = null!;
     public DbSet<SheetValue> SheetValues { get; set; } = null!;
+    public DbSet<SheetNote> SheetNotes { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -127,6 +128,21 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
                 .OnDelete(DeleteBehavior.Cascade);
 
             entity.HasIndex(v => new { v.InstanceId, v.FieldPath }).IsUnique();
+        });
+
+        builder.Entity<SheetNote>(entity =>
+        {
+            entity.HasOne(n => n.Instance)
+                .WithMany(i => i.Notes)
+                .HasForeignKey(n => n.InstanceId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(n => n.Author)
+                .WithMany()
+                .HasForeignKey(n => n.AuthorId);
+
+            entity.Property(n => n.Visibility)
+                .HasConversion<string>();
         });
 
         builder.Entity<SheetTemplate>()
