@@ -1,5 +1,6 @@
 using System.Text.Json;
 using HeistLog.Api.Hubs;
+using HeistLog.Application.DTOs;
 using HeistLog.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -7,7 +8,9 @@ using Microsoft.AspNetCore.SignalR;
 
 namespace HeistLog.Api.Controllers;
 
-public record CreateSheetRequest(Guid TemplateId, string OwnerType, string? OwnerId);
+public record CreateSheetRequest(
+    Guid TemplateId, string OwnerType, string? OwnerId,
+    IReadOnlyList<SheetValueDto>? InitialValues = null, bool? PlayersCanEdit = null);
 public record SheetSettingsRequest(bool PlayersCanEdit);
 public record PatchFieldRequest(string FieldPath, JsonElement? Value);
 
@@ -29,11 +32,13 @@ public class SheetsController(ISheetService sheets, IHubContext<GameHub> hub) : 
         if (ownerType is null) return BadRequest("ownerType must be 'crew' or 'character'.");
         try
         {
-            var dto = await sheets.CreateInstanceAsync(gameId, UserId, req.TemplateId, ownerType, req.OwnerId);
+            var dto = await sheets.CreateInstanceAsync(
+                gameId, UserId, req.TemplateId, ownerType, req.OwnerId, req.InitialValues, req.PlayersCanEdit);
             await BroadcastAll(gameId, "SheetInstanceCreated",
                 new { instanceId = dto.Id, templateName = dto.TemplateName, ownerType = dto.OwnerType, ownerId = dto.OwnerId });
             return CreatedAtAction(nameof(Get), new { gameId, id = dto.Id }, dto);
         }
+        catch (ArgumentException ex) { return BadRequest(ex.Message); }
         catch (UnauthorizedAccessException) { return Forbid(); }
         catch (KeyNotFoundException) { return NotFound(); }
     }

@@ -32,7 +32,8 @@ public class SheetService(AppDbContext db, ISchemaParser parser, IFieldPathResol
     }
 
     public async Task<SheetInstanceDto> CreateInstanceAsync(
-        Guid gameId, string userId, Guid templateId, string ownerType, string? ownerId)
+        Guid gameId, string userId, Guid templateId, string ownerType, string? ownerId,
+        IReadOnlyList<SheetValueDto>? initialValues = null, bool? playersCanEdit = null)
     {
         await EnsureGmAsync(gameId, userId);
         var t = await db.SheetTemplates.FirstOrDefaultAsync(x => x.Id == templateId && !x.IsDeleted)
@@ -46,13 +47,36 @@ public class SheetService(AppDbContext db, ISchemaParser parser, IFieldPathResol
             TemplateSchemaSnapshot = t.SchemaJson,
             OwnerType = ownerType,
             OwnerId = ownerId,
-            PlayersCanEdit = ownerType != "crew",   // character sheets editable by owner; crew off by default
+            PlayersCanEdit = playersCanEdit ?? (ownerType != "crew"),
             CreatedAt = DateTimeOffset.UtcNow,
         };
+
+        var valueDtos = new List<SheetValueDto>();
+        if (initialValues is { Count: > 0 })
+        {
+            var schema = parser.FromJson(t.SchemaJson);
+            foreach (var v in initialValues)
+            {
+                if (v.Value.ValueKind == JsonValueKind.Null) continue;
+                var error = resolver.Validate(schema, v.FieldPath, v.Value);
+                if (error != null) throw new ArgumentException(error);
+                db.SheetValues.Add(new SheetValue
+                {
+                    Id = Guid.NewGuid(),
+                    InstanceId = inst.Id,
+                    FieldPath = v.FieldPath,
+                    ValueJson = v.Value.GetRawText(),
+                    UpdatedAt = DateTimeOffset.UtcNow,
+                    UpdatedByUserId = userId,
+                });
+                valueDtos.Add(new SheetValueDto(v.FieldPath, v.Value.Clone()));
+            }
+        }
+
         db.SheetInstances.Add(inst);
         await db.SaveChangesAsync();
 
-        return ToDto(inst, t.Name, []);
+        return ToDto(inst, t.Name, valueDtos);
     }
 
     public async Task<IReadOnlyList<SheetInstanceSummaryDto>> ListInstancesAsync(Guid gameId, string userId)

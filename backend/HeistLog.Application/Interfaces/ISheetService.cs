@@ -5,7 +5,9 @@ namespace HeistLog.Application.Interfaces;
 
 public interface ISheetService
 {
-    Task<SheetInstanceDto> CreateInstanceAsync(Guid gameId, string userId, Guid templateId, string ownerType, string? ownerId);
+    Task<SheetInstanceDto> CreateInstanceAsync(
+        Guid gameId, string userId, Guid templateId, string ownerType, string? ownerId,
+        IReadOnlyList<SheetValueDto>? initialValues = null, bool? playersCanEdit = null);
     Task<IReadOnlyList<SheetInstanceSummaryDto>> ListInstancesAsync(Guid gameId, string userId);
     Task<SheetInstanceDto> GetInstanceAsync(Guid gameId, Guid instanceId, string userId);
     Task DeleteInstanceAsync(Guid gameId, Guid instanceId, string userId);

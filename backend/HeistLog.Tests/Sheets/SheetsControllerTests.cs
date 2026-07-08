@@ -194,4 +194,40 @@ public class SheetsControllerTests(TestWebApplicationFactory factory)
         var resp = await gm.GetAsync("/api/templates/bundled/nope.yaml");
         resp.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
+
+    [Fact]
+    public async Task CreateSheet_WithInitialValuesAndPlayersCanEdit_PersistsBoth()
+    {
+        var (gm, _, gameId) = await SetupGameAsync("sheet-init-gm@test.com", "sheet-init-p@test.com");
+        var templateId = await UploadAsync(gm);
+
+        var resp = await gm.PostAsJsonAsync($"/api/games/{gameId}/sheets", new
+        {
+            templateId,
+            ownerType = "crew",
+            ownerId = (string?)null,
+            playersCanEdit = true,
+            initialValues = new[] { new { fieldPath = "tier", value = (object)2 } },
+        });
+        resp.StatusCode.Should().Be(HttpStatusCode.Created);
+        var dto = await resp.Content.ReadFromJsonAsync<SheetInstanceDto>();
+        dto!.PlayersCanEdit.Should().BeTrue();
+        dto.Values.Should().ContainSingle(v => v.FieldPath == "tier" && v.Value.GetInt32() == 2);
+    }
+
+    [Fact]
+    public async Task CreateSheet_WithInvalidInitialValue_Returns400()
+    {
+        var (gm, _, gameId) = await SetupGameAsync("sheet-initbad-gm@test.com", "sheet-initbad-p@test.com");
+        var templateId = await UploadAsync(gm);
+
+        var resp = await gm.PostAsJsonAsync($"/api/games/{gameId}/sheets", new
+        {
+            templateId,
+            ownerType = "crew",
+            ownerId = (string?)null,
+            initialValues = new[] { new { fieldPath = "tier", value = (object)99 } }, // max is 4
+        });
+        resp.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
 }
