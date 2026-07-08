@@ -1,0 +1,93 @@
+import { useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { api } from '../../services/api'
+import type { GameDetailDto, PersonDto, PlaceDto } from '../../services/api'
+import { ClockList } from '../ClockList'
+import { EntityList } from '../EntityList'
+
+type Tab = 'clocks' | 'people' | 'places'
+
+interface GameSectionProps {
+  game: GameDetailDto
+  gameId: string
+  isGm: boolean
+  currentUserId: string
+  gmUserId: string
+}
+
+// The original Game content (clocks/people/places). Real-time cache updates are driven by
+// GamePage's SignalR handlers (always mounted); this component only reads those caches.
+export function GameSection({ game, gameId, isGm, currentUserId, gmUserId }: GameSectionProps) {
+  const [activeTab, setActiveTab] = useState<Tab>('clocks')
+  const queryClient = useQueryClient()
+
+  const { data: people = [] } = useQuery({
+    queryKey: ['people', gameId],
+    queryFn: () => api.getPeople(gameId),
+    enabled: activeTab === 'people',
+    staleTime: 30_000,
+  })
+
+  const { data: places = [] } = useQuery({
+    queryKey: ['places', gameId],
+    queryFn: () => api.getPlaces(gameId),
+    enabled: activeTab === 'places',
+    staleTime: 30_000,
+  })
+
+  return (
+    <>
+      {/* Tab bar */}
+      <div className="flex gap-1">
+        {(['clocks', 'people', 'places'] as Tab[]).map(tab => (
+          <button
+            key={tab}
+            onClick={() => setActiveTab(tab)}
+            className={`px-3 py-1 rounded-full text-[10px] transition-colors cursor-pointer capitalize ${
+              activeTab === tab
+                ? 'bg-hl-gold-bg text-hl-gold border border-hl-gold-border'
+                : 'text-hl-muted hover:text-hl-text-2'
+            }`}
+          >
+            {tab}
+          </button>
+        ))}
+      </div>
+
+      {/* Tab content */}
+      {activeTab === 'clocks' && (
+        <ClockList gameId={gameId} clocks={game.clocks} isGm={isGm} />
+      )}
+
+      {activeTab === 'people' && (
+        <EntityList
+          gameId={gameId}
+          entityType="person"
+          entities={people}
+          isGm={isGm}
+          currentUserId={currentUserId}
+          gmUserId={gmUserId}
+          availableClocks={game.clocks}
+          onEntitiesChanged={(updated) =>
+            queryClient.setQueryData<PersonDto[]>(['people', gameId], updated as PersonDto[])
+          }
+        />
+      )}
+
+      {activeTab === 'places' && (
+        <EntityList
+          gameId={gameId}
+          entityType="place"
+          entities={places}
+          isGm={isGm}
+          currentUserId={currentUserId}
+          gmUserId={gmUserId}
+          availableClocks={game.clocks}
+          onEntitiesChanged={(updated) =>
+            queryClient.setQueryData<PlaceDto[]>(['places', gameId], updated as PlaceDto[])
+          }
+        />
+      )}
+    </>
+  )
+}

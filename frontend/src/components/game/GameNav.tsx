@@ -1,0 +1,27 @@
+import { NavLink } from 'react-router-dom'
+
+const linkBase = 'block rounded-full px-3 py-1 text-[10px] transition-colors cursor-pointer capitalize'
+const active = 'bg-hl-gold-bg text-hl-gold border border-hl-gold-border'
+const idle = 'text-hl-muted hover:text-hl-text-2'
+
+export function GameNav({ gameId }: { gameId: string }) {
+  const item = (to: string, label: string, opts?: { end?: boolean; disabled?: boolean }) =>
+    opts?.disabled ? (
+      <span key={label} className={`${linkBase} ${idle} opacity-40 cursor-default`} title="Coming soon">
+        {label}
+      </span>
+    ) : (
+      <NavLink key={label} to={to} end={opts?.end} className={({ isActive }) => `${linkBase} ${isActive ? active : idle}`}>
+        {label}
+      </NavLink>
+    )
+
+  return (
+    <nav className="flex flex-row gap-1 md:w-28 md:shrink-0 md:flex-col">
+      {item(`/game/${gameId}`, 'Game', { end: true })}
+      {item(`/game/${gameId}/characters`, 'Characters', { disabled: true })}
+      {item(`/game/${gameId}/crew`, 'Crew')}
+      {item(`/game/${gameId}/map`, 'Map', { disabled: true })}
+    </nav>
+  )
+}

@@ -7,11 +7,10 @@ import { useSignalR } from '../hooks/useSignalR'
 import { api } from '../services/api'
 import type { GameDetailDto, PersonDto, PlaceDto } from '../services/api'
 import { PlayersPanel } from '../components/PlayersPanel'
-import { ClockList } from '../components/ClockList'
-import { EntityList } from '../components/EntityList'
 import { GameSettingsModal } from '../components/GameSettingsModal'
-
-type Tab = 'clocks' | 'people' | 'places'
+import { GameNav } from '../components/game/GameNav'
+import { GameSection } from '../components/game/GameSection'
+import { CrewPage } from './CrewPage'
 
 function RoleBadge({ role }: { role: string }) {
   const isGm = role === 'GM'
@@ -28,10 +27,9 @@ function RoleBadge({ role }: { role: string }) {
   )
 }
 
-export function GamePage() {
+export function GamePage({ section = 'game' }: { section?: 'game' | 'crew' }) {
   const { id } = useParams<{ id: string }>()
   const { user, logout } = useAuth()
-  const [activeTab, setActiveTab] = useState<Tab>('clocks')
   const navigate = useNavigate()
   const [showSettings, setShowSettings] = useState(false)
 
@@ -42,20 +40,6 @@ export function GamePage() {
     queryFn: () => api.getGame(id!),
     enabled: !!id,
     retry: false,
-    staleTime: 30_000,
-  })
-
-  const { data: people = [] } = useQuery({
-    queryKey: ['people', id],
-    queryFn: () => api.getPeople(id!),
-    enabled: !!id && !!game && activeTab === 'people',
-    staleTime: 30_000,
-  })
-
-  const { data: places = [] } = useQuery({
-    queryKey: ['places', id],
-    queryFn: () => api.getPlaces(id!),
-    enabled: !!id && !!game && activeTab === 'places',
     staleTime: 30_000,
   })
 
@@ -215,7 +199,7 @@ export function GamePage() {
       </div>
 
       {/* Body */}
-      <div className="p-3 max-w-lg mx-auto flex flex-col gap-2.5">
+      <div className="p-3 max-w-3xl mx-auto flex flex-col gap-2.5">
         {isLoading && (
           <div className="text-hl-muted text-xs p-4">Loading...</div>
         )}
@@ -229,63 +213,21 @@ export function GamePage() {
         )}
 
         {game && (
-          <>
-            {/* Tab bar */}
-            <div className="flex gap-1">
-              {(['clocks', 'people', 'places'] as Tab[]).map(tab => (
-                <button
-                  key={tab}
-                  onClick={() => setActiveTab(tab)}
-                  className={`px-3 py-1 rounded-full text-[10px] transition-colors cursor-pointer capitalize ${
-                    activeTab === tab
-                      ? 'bg-hl-gold-bg text-hl-gold border border-hl-gold-border'
-                      : 'text-hl-muted hover:text-hl-text-2'
-                  }`}
-                >
-                  {tab}
-                </button>
-              ))}
+          <div className="flex flex-col gap-3 md:flex-row">
+            <GameNav gameId={id!} />
+            <div className="min-w-0 flex-1 flex flex-col gap-2.5">
+              {section === 'game' && (
+                <GameSection
+                  game={game}
+                  gameId={id!}
+                  isGm={isGm}
+                  currentUserId={user?.id ?? ''}
+                  gmUserId={gmUserId}
+                />
+              )}
+              {section === 'crew' && <CrewPage />}
             </div>
-
-            {/* Tab content */}
-            {activeTab === 'clocks' && (
-              <ClockList
-                gameId={id!}
-                clocks={game.clocks}
-                isGm={isGm}
-              />
-            )}
-
-            {activeTab === 'people' && (
-              <EntityList
-                gameId={id!}
-                entityType="person"
-                entities={people}
-                isGm={isGm}
-                currentUserId={user?.id ?? ''}
-                gmUserId={gmUserId}
-                availableClocks={game.clocks}
-                onEntitiesChanged={(updated) =>
-                  queryClient.setQueryData<PersonDto[]>(['people', id], updated as PersonDto[])
-                }
-              />
-            )}
-
-            {activeTab === 'places' && (
-              <EntityList
-                gameId={id!}
-                entityType="place"
-                entities={places}
-                isGm={isGm}
-                currentUserId={user?.id ?? ''}
-                gmUserId={gmUserId}
-                availableClocks={game.clocks}
-                onEntitiesChanged={(updated) =>
-                  queryClient.setQueryData<PlaceDto[]>(['places', id], updated as PlaceDto[])
-                }
-              />
-            )}
-          </>
+          </div>
         )}
       </div>
 
