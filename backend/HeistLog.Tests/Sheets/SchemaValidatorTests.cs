@@ -25,7 +25,7 @@ public class SchemaValidatorTests
     {
         var act = () => Parse("""
             meta: { game: g, sheet_type: crew, version: "1" }
-            sections: [ { id: s, fields: [ { id: rep, type: track } ] } ]
+            sections: [ { id: s, fields: [ { id: meter, type: track } ] } ]
             """);
         act.Should().Throw<SchemaValidationException>().WithMessage("*max*");
     }
@@ -45,7 +45,7 @@ public class SchemaValidatorTests
     {
         var act = () => Parse("""
             meta: { game: g, sheet_type: crew, version: "1" }
-            sections: [ { id: s, fields: [ { id: hold, type: radio } ] } ]
+            sections: [ { id: s, fields: [ { id: state, type: radio } ] } ]
             """);
         act.Should().Throw<SchemaValidationException>().WithMessage("*options*");
     }
