@@ -1,117 +1,155 @@
 namespace HeistLog.Tests.Sheets;
 
 /// <summary>
-/// A full BitD Shadows crew template exercising every field type. Shared by the
-/// validator, resolver, and bundled-template tests. Mirrors the shipped YAML.
+/// The full field-reference template exercising every field type. Shared by the
+/// validator, resolver, and controller tests. Mirrors the shipped
+/// heistlog-field-reference.yaml.
 /// </summary>
 public static class ValidTemplates
 {
     public const string FullCrew = """
         meta:
-          game: "Blades in the Dark"
-          sheet_type: crew
-          variant: Shadows
+          game: HeistLog
+          sheet_type: reference
           version: "1.0"
         sections:
-          - id: header
-            label: HEADER
+          - id: text_fields
+            label: TEXT
             fields:
-              - { id: name, label: NAME, type: text }
-              - { id: reputation_name, label: REPUTATION, type: text }
-          - id: status
-            label: STATUS
+              - { id: text_labeled, label: Labeled text, type: text }
+              - { id: text_unlabeled, type: text }
+              - { id: text_default, label: Text with default, type: text, default: "preset value" }
+          - id: number_fields
+            label: NUMBER
             fields:
-              - id: rep_track
+              - { id: num_bounded, label: Bounded (0-10), type: number, min: 0, max: 10 }
+              - { id: num_max_only, label: Max only, type: number, max: 5 }
+              - { id: num_min_only, label: Min only, type: number, min: 1 }
+              - { id: num_unbounded, label: Unbounded, type: number }
+              - { id: num_default, label: With default, type: number, min: 0, max: 100, default: 7 }
+          - id: checkbox_fields
+            label: CHECKBOX
+            fields:
+              - { id: check_labeled, label: Labeled checkbox, type: checkbox }
+              - { id: check_unlabeled, type: checkbox }
+          - id: checkbox_group_fields
+            label: CHECKBOX GROUP
+            fields:
+              - { id: cbgroup_one, label: Single box, type: checkbox-group, count: 1 }
+              - { id: cbgroup_four, label: Four boxes, type: checkbox-group, count: 4 }
+          - id: radio_fields
+            label: RADIO
+            fields:
+              - { id: radio_two, label: Two options, type: radio, options: [Off, On] }
+              - { id: radio_many, label: Many options, type: radio, options: [Alpha, Beta, Gamma, Delta] }
+              - { id: radio_unlabeled, type: radio, options: [Yes, No] }
+          - id: badge_fields
+            label: BADGE SET
+            fields:
+              - { id: badges_simple, label: Simple badges, type: badge-set, badges: [Ready, Active, Locked] }
+              - { id: badges_multiword, label: Multi-word badges, type: badge-set, badges: [In Progress, Paused, Fully Cleared] }
+          - id: track_fields
+            label: TRACK
+            fields:
+              - { id: track_labeled, label: Labeled track, type: track, max: 4 }
+              - { id: track_unlabeled, type: track, max: 6 }
+              - { id: track_single, label: Single box, type: track, max: 1 }
+              - { id: track_large, label: Large track, type: track, max: 10 }
+          - id: dual_track_fields
+            label: DUAL TRACK
+            fields:
+              - id: dual_symmetric
                 type: dual-track
-                max: 12
-                left:  { id: rep, label: REP, color: gold }
-                right: { id: turf, label: TURF, max: 6, color: blue }
-              - id: hold
-                label: HOLD
-                type: radio
-                options: [Weak, Strong]
-              - id: tier
-                label: TIER
-                type: track
-                max: 4
-              - id: heat_wanted
+                max: 8
+                left:  { id: left_val, label: Left value, color: gold }
+                right: { id: right_val, label: Right value, color: blue }
+              - id: dual_asymmetric
                 type: dual-track
-                max: 9
-                left:  { id: heat, label: HEAT, color: red }
-                right: { id: wanted, label: WANTED, max: 4, color: gold }
-              - id: coin
-                label: COIN
-                type: track
-                max: 4
-          - id: abilities
-            label: SPECIAL ABILITIES
+                max: 10
+                left:  { id: primary, label: Primary, color: red }
+                right: { id: secondary, label: Secondary, max: 4, color: green }
+              - id: dual_purple
+                type: dual-track
+                max: 6
+                left:  { id: lo, label: Low, color: purple }
+                right: { id: hi, label: High, color: gold }
+          - id: notes_fields
+            label: NOTES
             fields:
-              - id: special_abilities
+              - { id: notes_custom, label: Notes with custom button, type: notes, add_label: "+ Add entry" }
+              - { id: notes_default, label: Notes with default button, type: notes }
+          - id: option_list_fields
+            label: OPTION LIST
+            fields:
+              - id: options_demo
                 type: option-list
                 choices:
-                  - { id: deadly, label: Deadly, description: "Each PC gets +1 harm tier." }
-                  - { id: veteran, label: Veteran, description: "Ability from another crew.", count: 2 }
-              - id: crew_size
-                label: SIZE
-                type: number
-                min: 0
-                max: 12
-          - id: turf_map
-            label: TURF
+                  - { id: opt_described, label: Described option, description: "An option that carries a description." }
+                  - { id: opt_plain, label: Plain option }
+                  - { id: opt_counted, label: Counted option, count: 3 }
+                  - { id: opt_counted_described, label: Counted described, description: "Take it multiple times.", count: 2 }
+          - id: grid_fields
+            label: GRID
             fields:
-              - id: turf
+              - id: grid_connected
                 type: grid
                 rows: 2
-                cols: 2
+                cols: 3
                 cells:
-                  - { row: 1, col: 1, label: Lair, fixed: true }
-                  - { row: 1, col: 2, label: Docks, description: "the wharf" }
-                  - { row: 2, col: 2, label: Tavern }
+                  - { row: 1, col: 1, label: Anchor, fixed: true }
+                  - { row: 1, col: 2, label: Node B, description: "has a description" }
+                  - { row: 1, col: 3, label: Node C }
+                  - { row: 2, col: 2, label: Node D, description: "" }
                 connections:
                   - [ [1, 1], [1, 2] ]
+                  - [ [1, 2], [1, 3] ]
                   - [ [1, 2], [2, 2] ]
-          - id: xp
-            label: CREW XP
+              - id: grid_plain
+                type: grid
+                rows: 1
+                cols: 2
+                cells:
+                  - { row: 1, col: 1, label: Cell one }
+                  - { row: 1, col: 2, label: Cell two }
+          - id: xp_fields
+            label: XP SECTION
             fields:
-              - id: crew_xp
+              - id: xp_demo
                 type: xp-section
                 track: { max: 8 }
                 prompts:
-                  - { text: "Execute a successful {operation_type} operation.", blank_id: operation_type }
-                  - { text: "Contend with challenges above your station." }
-          - id: contacts
-            label: CONTACTS
+                  - { text: "Complete a {objective} objective.", blank_id: objective }
+                  - { text: "A static reminder prompt with no blank." }
+          - id: repeatable_fields
+            label: REPEATABLE
             fields:
-              - id: contacts
+              - id: rows_fixed
+                label: Fixed rows
                 type: repeatable
-                count: 4
+                count: 3
                 item_fields:
-                  - { id: marked, type: checkbox }
-                  - { id: name, type: text }
+                  - { id: done, type: checkbox }
+                  - { id: entry, type: text }
                 items:
-                  - { name: "Dowler, an explorer", marked: true }
-          - id: cohorts
-            label: COHORTS
-            fields:
-              - id: cohorts
+                  - { entry: "Preset row", done: true }
+              - id: blocks_dynamic
+                label: Dynamic blocks
                 type: repeatable
                 item_fields:
-                  - { id: kind, type: radio, options: [Gang, Expert] }
-                  - { id: status, type: badge-set, badges: [Weak, Impaired, Broken, Armor] }
-                  - { id: cohort_notes, type: text }
-          - id: upgrades
-            label: UPGRADES
+                  - { id: kind, type: radio, options: [Type A, Type B] }
+                  - { id: flags, type: badge-set, badges: [Alert, Tired, Boosted] }
+                  - { id: active, type: checkbox }
+                  - { id: block_notes, type: text }
+          - id: nested_demo
+            label: NESTED SECTION
             fields:
-              - { id: elite_skulks, label: Elite Skulks, type: checkbox }
-              - id: lair
-                label: LAIR
+              - { id: loose_check, label: Loose checkbox, type: checkbox }
+              - { id: loose_text, label: Loose text, type: text }
+              - id: sub_group
+                label: Sub-group
                 type: section
                 fields:
-                  - { id: carriage, label: Carriage, type: checkbox-group, count: 2 }
-                  - { id: workshop, label: Workshop, type: checkbox }
-          - id: notes_area
-            label: NOTES
-            fields:
-              - { id: crew_notes, label: NOTES, type: notes, add_label: "+ Add note" }
+                  - { id: sub_track, label: Sub track, type: track, max: 4 }
+                  - { id: sub_check, label: Sub checkbox, type: checkbox-group, count: 2 }
         """;
 }

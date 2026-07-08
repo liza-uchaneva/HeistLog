@@ -14,56 +14,56 @@ public class FieldPathResolverTests
     private static JsonElement J(string json) => JsonDocument.Parse(json).RootElement;
 
     [Fact] public void Track_InRange_Ok() =>
-        _resolver.Validate(S, "tier", J("4")).Should().BeNull();
+        _resolver.Validate(S, "track_labeled", J("4")).Should().BeNull();
 
     [Fact] public void Track_OutOfRange_Rejected() =>
-        _resolver.Validate(S, "tier", J("99")).Should().NotBeNull();
+        _resolver.Validate(S, "track_labeled", J("99")).Should().NotBeNull();
 
     [Fact] public void DualTrack_Side_InRange_Ok() =>
-        _resolver.Validate(S, "rep_track.rep", J("12")).Should().BeNull();
+        _resolver.Validate(S, "dual_asymmetric.primary", J("10")).Should().BeNull();
 
     [Fact] public void DualTrack_RightSide_RespectsRightMax() =>
-        _resolver.Validate(S, "rep_track.turf", J("7")).Should().NotBeNull(); // turf max is 6
+        _resolver.Validate(S, "dual_asymmetric.secondary", J("5")).Should().NotBeNull(); // right max is 4
 
     [Fact] public void Radio_NotInOptions_Rejected() =>
-        _resolver.Validate(S, "hold", J("\"Foo\"")).Should().NotBeNull();
+        _resolver.Validate(S, "radio_two", J("\"Foo\"")).Should().NotBeNull();
 
     [Fact] public void Radio_InOptions_Ok() =>
-        _resolver.Validate(S, "hold", J("\"Strong\"")).Should().BeNull();
+        _resolver.Validate(S, "radio_two", J("\"On\"")).Should().BeNull();
 
     [Fact] public void UnknownPath_Rejected() =>
         _resolver.Validate(S, "nope.nope", J("1")).Should().NotBeNull();
 
     [Fact] public void Grid_FixedCell_Rejected() =>
-        _resolver.Validate(S, "turf.r1c1", J("true")).Should().NotBeNull(); // Lair is fixed
+        _resolver.Validate(S, "grid_connected.r1c1", J("true")).Should().NotBeNull(); // Anchor is fixed
 
     [Fact] public void Grid_NormalCell_Ok() =>
-        _resolver.Validate(S, "turf.r1c2", J("true")).Should().BeNull();
+        _resolver.Validate(S, "grid_connected.r1c2", J("true")).Should().BeNull();
 
     [Fact] public void OptionList_CountedOption_RangeChecked() =>
-        _resolver.Validate(S, "special_abilities.veteran", J("3")).Should().NotBeNull(); // count 2
+        _resolver.Validate(S, "options_demo.opt_counted", J("4")).Should().NotBeNull(); // count 3
 
     [Fact] public void OptionList_BoolOption_Ok() =>
-        _resolver.Validate(S, "special_abilities.deadly", J("true")).Should().BeNull();
+        _resolver.Validate(S, "options_demo.opt_plain", J("true")).Should().BeNull();
 
     [Fact] public void Xp_Track_Ok() =>
-        _resolver.Validate(S, "crew_xp.track", J("8")).Should().BeNull();
+        _resolver.Validate(S, "xp_demo.track", J("8")).Should().BeNull();
 
     [Fact] public void Xp_Blank_String_Ok() =>
-        _resolver.Validate(S, "crew_xp.operation_type", J("\"smuggling\"")).Should().BeNull();
+        _resolver.Validate(S, "xp_demo.objective", J("\"exploration\"")).Should().BeNull();
 
     [Fact] public void NotesEntry_AnyString_Ok() =>
-        _resolver.Validate(S, "crew_notes.abc-123", J("\"hi\"")).Should().BeNull();
+        _resolver.Validate(S, "notes_custom.abc-123", J("\"hi\"")).Should().BeNull();
 
     [Fact] public void NotesEntry_NullDelete_Ok() =>
-        _resolver.Validate(S, "crew_notes.abc-123", null).Should().BeNull();
+        _resolver.Validate(S, "notes_custom.abc-123", null).Should().BeNull();
 
     [Fact] public void RepeatableLeaf_Badge_Ok() =>
-        _resolver.Validate(S, "cohorts[0].status.weak", J("true")).Should().BeNull();
+        _resolver.Validate(S, "blocks_dynamic[0].flags.alert", J("true")).Should().BeNull();
 
     [Fact] public void RepeatableLeaf_Text_Ok() =>
-        _resolver.Validate(S, "contacts[0].name", J("\"Dowler\"")).Should().BeNull();
+        _resolver.Validate(S, "rows_fixed[0].entry", J("\"anything\"")).Should().BeNull();
 
     [Fact] public void Repeatable_FixedIndexOutOfRange_Rejected() =>
-        _resolver.Validate(S, "contacts[9].name", J("\"x\"")).Should().NotBeNull(); // count 4
+        _resolver.Validate(S, "rows_fixed[3].entry", J("\"x\"")).Should().NotBeNull(); // count 3
 }
