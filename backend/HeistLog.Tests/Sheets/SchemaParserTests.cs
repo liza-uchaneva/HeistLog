@@ -40,7 +40,7 @@ public class SchemaParserTests
             sections:
               - id: s1
                 fields:
-                  - { id: rep, label: REP, type: track, max: 12 }
+                  - { id: meter, label: METER, type: track, max: 12 }
             """;
 
         var schema = _parser.Parse(yaml);
