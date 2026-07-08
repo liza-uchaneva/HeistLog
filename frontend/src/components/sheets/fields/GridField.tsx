@@ -17,7 +17,7 @@ export function GridField({ field, path }: { field: SchemaField; path: string })
   const cy = (row: number) => (row - 1) * (CH + GY) + CH / 2
 
   return (
-    <div className="mb-3">
+    <div className="mb-3 overflow-x-auto">
       <FieldLabel text={field.label} />
       <div className="relative" style={{ width, height }}>
         <svg width={width} height={height} className="absolute inset-0 pointer-events-none">

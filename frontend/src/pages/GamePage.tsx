@@ -198,8 +198,8 @@ export function GamePage({ section = 'game' }: { section?: 'game' | 'crew' }) {
         </div>
       </div>
 
-      {/* Body */}
-      <div className="p-3 max-w-3xl mx-auto flex flex-col gap-2.5">
+      {/* Body — the crew sheet is wide (e.g. the turf grid), so give that section more room */}
+      <div className={`p-3 ${section === 'crew' ? 'max-w-5xl' : 'max-w-3xl'} mx-auto flex flex-col gap-2.5`}>
         {isLoading && (
           <div className="text-hl-muted text-xs p-4">Loading...</div>
         )}
