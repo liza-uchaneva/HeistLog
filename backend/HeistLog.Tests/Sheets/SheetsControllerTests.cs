@@ -166,4 +166,32 @@ public class SheetsControllerTests(TestWebApplicationFactory factory)
             new { yaml = "meta: { game: g, sheet_type: crew }\nsections: [ { id: s, fields: [ { id: x, type: bogus } ] } ]" });
         resp.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
+
+    [Fact]
+    public async Task BundledTemplates_List_ContainsShadowsCrew()
+    {
+        var gm = await factory.CreateAuthenticatedClientAsync("bundled-list@test.com");
+        var list = await (await gm.GetAsync("/api/templates/bundled"))
+            .Content.ReadFromJsonAsync<List<BundledTemplateDto>>();
+        list.Should().NotBeNull();
+        list!.Should().Contain(b => b.FileName == "bitd-shadows-crew.yaml" && b.Game == "Blades in the Dark");
+    }
+
+    [Fact]
+    public async Task BundledTemplates_Download_ReturnsYaml()
+    {
+        var gm = await factory.CreateAuthenticatedClientAsync("bundled-dl@test.com");
+        var resp = await gm.GetAsync("/api/templates/bundled/bitd-shadows-crew.yaml");
+        resp.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await resp.Content.ReadAsStringAsync();
+        body.Should().Contain("Blades in the Dark");
+    }
+
+    [Fact]
+    public async Task BundledTemplates_Download_UnknownName_Returns404()
+    {
+        var gm = await factory.CreateAuthenticatedClientAsync("bundled-404@test.com");
+        var resp = await gm.GetAsync("/api/templates/bundled/nope.yaml");
+        resp.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
 }

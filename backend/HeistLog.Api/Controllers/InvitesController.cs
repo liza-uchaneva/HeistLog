@@ -3,15 +3,16 @@ using HeistLog.Application.DTOs;
 using HeistLog.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 
 namespace HeistLog.Api.Controllers;
 
-public record GenerateInviteRequest(int? ExpiryHours);
+public record GenerateInviteRequest([Range(1, 8760)] int? ExpiryHours);
 public record ConsumeInviteRequest(Guid Token);
 
 [ApiController]
-[Route("api/games/{gameId}/invites")]
+[Route("api/games/{gameId:guid}/invites")]
 [Authorize]
 public class InvitesController : ControllerBase
 {

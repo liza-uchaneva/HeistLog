@@ -10,8 +10,18 @@ public record UploadTemplateRequest(string Yaml);
 [ApiController]
 [Route("api/templates")]
 [Authorize]
-public class TemplatesController(ITemplateService templates) : GameHubControllerBase
+public class TemplatesController(ITemplateService templates, IBundledTemplateProvider bundled) : GameHubControllerBase
 {
+    [HttpGet("bundled")]
+    public IActionResult ListBundled() => Ok(bundled.List());
+
+    [HttpGet("bundled/{fileName}")]
+    public IActionResult DownloadBundled(string fileName)
+    {
+        var yaml = bundled.ReadYaml(fileName);
+        return yaml == null ? NotFound() : Content(yaml, "text/yaml");
+    }
+
     [HttpPost]
     public async Task<IActionResult> Upload([FromBody] UploadTemplateRequest req)
     {

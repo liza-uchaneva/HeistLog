@@ -14,3 +14,5 @@ public record SheetInstanceDto(
 
 public record SheetInstanceSummaryDto(
     Guid Id, string TemplateName, string OwnerType, string? OwnerId, bool PlayersCanEdit);
+
+public record BundledTemplateDto(string Name, string Game, string SheetType, string FileName);

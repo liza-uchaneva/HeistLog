@@ -142,6 +142,10 @@ public class AuthController : ControllerBase
     [HttpGet("link/{provider}")]
     public IActionResult LinkProvider(string provider)
     {
+        string[] allowed = ["Google", "Discord"];
+        if (!allowed.Contains(provider, StringComparer.OrdinalIgnoreCase))
+            return BadRequest(new { error = "unsupported_provider" });
+
         var callbackUrl = Url.Action(nameof(LinkProviderCallback));
         var properties = _signInManager.ConfigureExternalAuthenticationProperties(
             provider, callbackUrl);

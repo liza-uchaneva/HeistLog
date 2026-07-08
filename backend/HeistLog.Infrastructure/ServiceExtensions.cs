@@ -26,6 +26,7 @@ public static class ServiceExtensions
         services.AddSingleton<ISchemaParser, SchemaParser>();
         services.AddSingleton<IFieldPathResolver, FieldPathResolver>();
         services.AddScoped<ITemplateService, TemplateService>();
+        services.AddScoped<IBundledTemplateProvider, BundledTemplateProvider>();
         services.AddScoped<ISheetService, SheetService>();
         return services;
     }

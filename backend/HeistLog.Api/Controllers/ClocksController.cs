@@ -6,7 +6,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using System.ComponentModel.DataAnnotations;
-using System.Security.Claims;
 
 namespace HeistLog.Api.Controllers;
 
@@ -27,15 +26,9 @@ public record UpdateClockRequest(
 [ApiController]
 [Route("api/games/{gameId:guid}/clocks")]
 [Authorize]
-public class ClocksController(IClockService clockService, IHubContext<GameHub> hub) : ControllerBase
+public class ClocksController(IClockService clockService, IHubContext<GameHub> hub) : GameHubControllerBase
 {
     private static readonly HashSet<int> ValidSegmentCounts = [4, 6, 8, 10, 12];
-
-    private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
-
-    private static string GmGroup(Guid gameId) => $"game:{gameId}:gm";
-    private static string PlayersGroup(Guid gameId) => $"game:{gameId}:players";
-    private static string ObserversGroup(Guid gameId) => $"game:{gameId}:observers";
 
     [HttpPost]
     public async Task<IActionResult> Create(Guid gameId, [FromBody] CreateClockRequest request)
@@ -112,12 +105,12 @@ public class ClocksController(IClockService clockService, IHubContext<GameHub> h
         try
         {
             var deletedIds = await clockService.DeleteTemporaryAsync(gameId, UserId);
-            foreach (var id in deletedIds)
+            await Task.WhenAll(deletedIds.SelectMany(id => new[]
             {
-                await hub.Clients.Group(GmGroup(gameId)).SendAsync("ClockRemoved", id);
-                await hub.Clients.Group(PlayersGroup(gameId)).SendAsync("ClockRemoved", id);
-                await hub.Clients.Group(ObserversGroup(gameId)).SendAsync("ClockRemoved", id);
-            }
+                hub.Clients.Group(GmGroup(gameId)).SendAsync("ClockRemoved", id),
+                hub.Clients.Group(PlayersGroup(gameId)).SendAsync("ClockRemoved", id),
+                hub.Clients.Group(ObserversGroup(gameId)).SendAsync("ClockRemoved", id),
+            }));
             return NoContent();
         }
         catch (UnauthorizedAccessException) { return Forbid(); }

@@ -8,7 +8,7 @@ using System.Security.Claims;
 namespace HeistLog.Api.Controllers;
 
 [ApiController]
-[Route("api/games/{gameId}/observer-link")]
+[Route("api/games/{gameId:guid}/observer-link")]
 public class ObserverLinksController : ControllerBase
 {
     private readonly IObserverLinkService _observerLinkService;
@@ -56,16 +56,4 @@ public class ObserverLinksController : ControllerBase
         }
     }
 
-    /// <summary>
-    /// Validates an observer token. No authentication required — called by observers.
-    /// Returns 200 if valid, 403 if invalid or revoked.
-    /// </summary>
-    [HttpGet("validate")]
-    public async Task<IActionResult> ValidateObserverLink(Guid gameId, [FromQuery] Guid token)
-    {
-        var isValid = await _observerLinkService.ValidateObserverTokenAsync(token, gameId);
-        // Use StatusCode(403) rather than Forbid() — Forbid() can trigger an auth challenge
-        // redirect for anonymous callers, while StatusCode returns a flat 403 in all cases.
-        return isValid ? Ok() : StatusCode(403);
-    }
 }
