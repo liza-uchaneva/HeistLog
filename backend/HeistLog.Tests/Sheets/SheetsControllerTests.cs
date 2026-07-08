@@ -142,4 +142,28 @@ public class SheetsControllerTests(TestWebApplicationFactory factory)
         var resp = await gm.DeleteAsync($"/api/templates/{templateId}");
         resp.StatusCode.Should().Be(HttpStatusCode.Conflict);
     }
+
+    [Fact]
+    public async Task PreviewTemplate_ValidYaml_Returns200_AndPersistsNothing()
+    {
+        var gm = await factory.CreateAuthenticatedClientAsync("tmpl-prev-ok@test.com");
+
+        var resp = await gm.PostAsJsonAsync("/api/templates/preview", new { yaml = SmallTemplate });
+        resp.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await resp.Content.ReadAsStringAsync();
+        body.Should().Contain("\"sections\"");
+
+        // Approach A: preview persists nothing → this user still owns zero templates.
+        var list = await (await gm.GetAsync("/api/templates")).Content.ReadFromJsonAsync<List<TemplateDto>>();
+        list!.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task PreviewTemplate_InvalidYaml_Returns400()
+    {
+        var gm = await factory.CreateAuthenticatedClientAsync("tmpl-prev-bad@test.com");
+        var resp = await gm.PostAsJsonAsync("/api/templates/preview",
+            new { yaml = "meta: { game: g, sheet_type: crew }\nsections: [ { id: s, fields: [ { id: x, type: bogus } ] } ]" });
+        resp.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
 }

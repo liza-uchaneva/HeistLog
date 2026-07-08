@@ -63,6 +63,12 @@ public class TemplateService(AppDbContext db, ISchemaParser parser) : ITemplateS
         await db.SaveChangesAsync();
     }
 
+    public string PreviewSchemaJson(string yaml)
+    {
+        var schema = parser.Parse(yaml);   // throws SchemaValidationException on bad input
+        return parser.ToJson(schema);
+    }
+
     public async Task<string> GetSchemaJsonAsync(string ownerId, Guid templateId)
     {
         var t = await db.SheetTemplates

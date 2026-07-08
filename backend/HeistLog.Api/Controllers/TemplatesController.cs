@@ -27,6 +27,21 @@ public class TemplatesController(ITemplateService templates) : GameHubController
         }
     }
 
+    [HttpPost("preview")]
+    public IActionResult Preview([FromBody] UploadTemplateRequest req)
+    {
+        if (string.IsNullOrWhiteSpace(req.Yaml))
+            return BadRequest("YAML body is required.");
+        try
+        {
+            return Content(templates.PreviewSchemaJson(req.Yaml), "application/json");
+        }
+        catch (SchemaValidationException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+    }
+
     [HttpGet]
     public async Task<IActionResult> List() => Ok(await templates.ListAsync(UserId));
 
