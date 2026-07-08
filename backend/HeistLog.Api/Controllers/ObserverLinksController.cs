@@ -56,4 +56,14 @@ public class ObserverLinksController : ControllerBase
         }
     }
 
+    /// <summary>
+    /// Validates an observer token for a game. Does not require authentication.
+    /// </summary>
+    [HttpGet("validate")]
+    public async Task<IActionResult> ValidateObserverLink(Guid gameId, Guid token)
+    {
+        var isValid = await _observerLinkService.ValidateObserverTokenAsync(token, gameId);
+        return isValid ? Ok() : Forbid();
+    }
+
 }
