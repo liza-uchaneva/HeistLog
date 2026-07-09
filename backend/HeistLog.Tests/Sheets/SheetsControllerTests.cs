@@ -132,6 +132,39 @@ public class SheetsControllerTests(TestWebApplicationFactory factory)
     }
 
     [Fact]
+    public async Task CreateSheet_SeedsRepeatableItemDefaults()
+    {
+        var (gm, _, gameId) = await SetupGameAsync("sheet-seed-gm@test.com", "sheet-seed-p@test.com");
+        const string yaml = """
+            meta: { game: HeistLog, sheet_type: reference, version: "1.0" }
+            sections:
+              - id: contacts_sec
+                fields:
+                  - id: contacts
+                    type: repeatable
+                    count: 3
+                    item_fields:
+                      - { id: marked, type: checkbox }
+                      - { id: name, type: text }
+                    items:
+                      - { name: "Gagan, an academic" }
+                      - { name: "Adikin, an occultist" }
+            """;
+        var tid = (await (await gm.PostAsJsonAsync("/api/templates", new { yaml }))
+            .Content.ReadFromJsonAsync<TemplateDto>())!.Id;
+
+        var inst = await (await gm.PostAsJsonAsync($"/api/games/{gameId}/sheets",
+            new { templateId = tid, ownerType = "crew", ownerId = (string?)null }))
+            .Content.ReadFromJsonAsync<SheetInstanceDto>();
+
+        var got = await (await gm.GetAsync($"/api/games/{gameId}/sheets/{inst!.Id}"))
+            .Content.ReadFromJsonAsync<SheetInstanceDto>();
+
+        got!.Values.Should().Contain(v => v.FieldPath == "contacts[0].name" && v.Value.GetString() == "Gagan, an academic");
+        got.Values.Should().Contain(v => v.FieldPath == "contacts[1].name" && v.Value.GetString() == "Adikin, an occultist");
+    }
+
+    [Fact]
     public async Task DeleteTemplate_InUse_Returns409()
     {
         var (gm, _, gameId) = await SetupGameAsync("sheet-tu-gm@test.com", "sheet-tu-p@test.com");

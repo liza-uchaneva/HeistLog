@@ -63,26 +63,42 @@ public class SheetService(AppDbContext db, ISchemaParser parser, IFieldPathResol
             CreatedAt = DateTimeOffset.UtcNow,
         };
 
-        var valueDtos = new List<SheetValueDto>();
+        // Seed values: template `items` defaults first, then caller-provided initialValues override.
+        var schema = parser.FromJson(t.SchemaJson);
+        var seeded = new Dictionary<string, JsonElement>();
+
+        foreach (var section in schema.Sections)
+            foreach (var (path, value) in CollectRepeatableItemDefaults(section.Fields))
+            {
+                // Template defaults are best-effort: skip any that don't match the field's type/bounds.
+                if (resolver.Validate(schema, path, value) == null)
+                    seeded[path] = value;
+            }
+
         if (initialValues is { Count: > 0 })
         {
-            var schema = parser.FromJson(t.SchemaJson);
             foreach (var v in initialValues)
             {
-                if (v.Value.ValueKind == JsonValueKind.Null) continue;
+                if (v.Value.ValueKind == JsonValueKind.Null) { seeded.Remove(v.FieldPath); continue; }
                 var error = resolver.Validate(schema, v.FieldPath, v.Value);
                 if (error != null) throw new ArgumentException(error);
-                db.SheetValues.Add(new SheetValue
-                {
-                    Id = Guid.NewGuid(),
-                    InstanceId = inst.Id,
-                    FieldPath = v.FieldPath,
-                    ValueJson = v.Value.GetRawText(),
-                    UpdatedAt = DateTimeOffset.UtcNow,
-                    UpdatedByUserId = userId,
-                });
-                valueDtos.Add(new SheetValueDto(v.FieldPath, v.Value.Clone()));
+                seeded[v.FieldPath] = v.Value;
             }
+        }
+
+        var valueDtos = new List<SheetValueDto>();
+        foreach (var (path, value) in seeded)
+        {
+            db.SheetValues.Add(new SheetValue
+            {
+                Id = Guid.NewGuid(),
+                InstanceId = inst.Id,
+                FieldPath = path,
+                ValueJson = value.GetRawText(),
+                UpdatedAt = DateTimeOffset.UtcNow,
+                UpdatedByUserId = userId,
+            });
+            valueDtos.Add(new SheetValueDto(path, value.Clone()));
         }
 
         db.SheetInstances.Add(inst);
@@ -90,6 +106,32 @@ public class SheetService(AppDbContext db, ISchemaParser parser, IFieldPathResol
 
         return ToDto(inst, t.Name, valueDtos, []);
     }
+
+    // Walk the schema and yield (fieldPath, value) for every repeatable `items` default.
+    // Sections are transparent to field paths; only a repeatable's index adds a path segment.
+    private static IEnumerable<(string Path, JsonElement Value)> CollectRepeatableItemDefaults(
+        IEnumerable<SchemaField> fields, string prefix = "")
+    {
+        foreach (var f in fields)
+        {
+            switch (f.Type)
+            {
+                case "section" when f.Fields is not null:
+                    foreach (var d in CollectRepeatableItemDefaults(f.Fields, prefix))
+                        yield return d;
+                    break;
+
+                case "repeatable" when f.Items is { Count: > 0 }:
+                    for (var i = 0; i < f.Items.Count; i++)
+                        foreach (var kv in f.Items[i])
+                            yield return ($"{prefix}{f.Id}[{i}].{kv.Key}", ToElement(kv.Value));
+                    break;
+            }
+        }
+    }
+
+    private static JsonElement ToElement(object? value) =>
+        value is JsonElement je ? je : JsonSerializer.SerializeToElement(value);
 
     public async Task<IReadOnlyList<SheetInstanceSummaryDto>> ListInstancesAsync(Guid gameId, string userId)
     {
