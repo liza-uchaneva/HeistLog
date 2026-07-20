@@ -57,6 +57,7 @@ export function CrewPage() {
   const [draft, setDraft] = useState<Draft | null>(null)
   const [confirmingReplace, setConfirmingReplace] = useState(false)
   const [replacing, setReplacing] = useState(false)
+  const [togglingEdit, setTogglingEdit] = useState(false)
 
   const { data: game } = useQuery({
     queryKey: ['game', id],
@@ -118,6 +119,18 @@ export function CrewPage() {
     }
   }
 
+  // GM grants or revokes player edit permission. The SignalR SheetSettingsUpdated event
+  // (which the GM also receives) invalidates the sheet query, refetching the new flag.
+  async function handleToggleEditing() {
+    if (!crewSummary || !crew) return
+    setTogglingEdit(true)
+    try {
+      await sheetsApi.setSheetSettings(id!, crewSummary.id, !crew.playersCanEdit)
+    } finally {
+      setTogglingEdit(false)
+    }
+  }
+
   // Notes are added/removed via the API; the SignalR handlers above update the cache
   // (the author always receives their own note event, so no manual cache write is needed here).
   async function handleAddNote(content: string, visibility: 'Public' | 'Personal') {
@@ -155,12 +168,24 @@ export function CrewPage() {
                 </button>
               </>
             ) : (
-              <button
-                onClick={() => setConfirmingReplace(true)}
-                className="rounded-full px-3 py-1 text-hl-muted hover:text-hl-text-2 transition-colors cursor-pointer"
-              >
-                Replace crew sheet
-              </button>
+              <>
+                <span className="mr-auto text-hl-subtle">
+                  {crew.playersCanEdit ? 'Players can edit this sheet.' : 'Players can only view this sheet.'}
+                </span>
+                <button
+                  onClick={handleToggleEditing}
+                  disabled={togglingEdit}
+                  className="rounded-full border border-hl-border px-3 py-1 text-hl-muted hover:text-hl-text-2 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {crew.playersCanEdit ? 'Disable player editing' : 'Enable player editing'}
+                </button>
+                <button
+                  onClick={() => setConfirmingReplace(true)}
+                  className="rounded-full px-3 py-1 text-hl-muted hover:text-hl-text-2 transition-colors cursor-pointer"
+                >
+                  Replace crew sheet
+                </button>
+              </>
             )}
           </div>
         )}
