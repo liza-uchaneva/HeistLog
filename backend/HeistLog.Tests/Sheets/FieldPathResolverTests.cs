@@ -66,4 +66,22 @@ public class FieldPathResolverTests
 
     [Fact] public void Repeatable_FixedIndexOutOfRange_Rejected() =>
         _resolver.Validate(S, "rows_fixed[3].entry", J("\"x\"")).Should().NotBeNull(); // count 3
+
+    [Fact]
+    public void Label_SubField_NotEditable_Rejected()
+    {
+        var schema = _parser.Parse("""
+            meta: { game: g, sheet_type: reference, version: "1" }
+            sections:
+              - id: c
+                fields:
+                  - id: contacts
+                    type: repeatable
+                    count: 2
+                    item_fields:
+                      - { id: name, type: label }
+            """);
+        // a label is static/non-editable: PATCHing it is rejected
+        _resolver.Validate(schema, "contacts[0].name", J("\"x\"")).Should().NotBeNull();
+    }
 }

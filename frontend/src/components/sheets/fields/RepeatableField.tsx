@@ -2,13 +2,19 @@ import { useSheet } from '../../../context/SheetContext'
 import type { SchemaField } from '../../../services/sheets'
 import { FieldLabel } from './FieldLabel'
 import { FieldView } from '../SheetSection'
+import { LabelField } from './LabelField'
 
 function escapeRegex(s: string) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') }
+
+// Field types simple enough to sit side-by-side in a single horizontal row.
+const INLINE_TYPES = new Set(['checkbox', 'label', 'text', 'number'])
 
 export function RepeatableField({ field, path }: { field: SchemaField; path: string }) {
   const { values, updateField, canEdit } = useSheet()
   const itemFields = field.itemFields ?? []
-  const compact = itemFields.length === 1
+  // A row lays out horizontally when it holds only inline fields; anything
+  // richer (badge-set, radio, …) renders as a stacked block.
+  const compact = itemFields.length > 0 && itemFields.every(f => INLINE_TYPES.has(f.type))
   const dynamic = field.count == null
 
   let indices: number[]
@@ -50,9 +56,17 @@ export function RepeatableField({ field, path }: { field: SchemaField; path: str
               </div>
             )}
             <div className={compact ? 'flex items-center gap-2 flex-1' : 'flex flex-col gap-1'}>
-              {itemFields.map(sub => (
-                <FieldView key={sub.id} field={sub} path={`${path}[${i}].${sub.id}`} />
-              ))}
+              {itemFields.map(sub => {
+                // A `label` is static text from the template's `items`, not a stored value.
+                if (sub.type === 'label')
+                  return <LabelField key={sub.id} text={String(field.items?.[i]?.[sub.id] ?? '')} />
+                const grow = compact && (sub.type === 'text' || sub.type === 'number')
+                return (
+                  <div key={sub.id} className={grow ? 'flex-1' : undefined}>
+                    <FieldView field={sub} path={`${path}[${i}].${sub.id}`} />
+                  </div>
+                )
+              })}
             </div>
             {compact && dynamic && canEdit && (
               <button onClick={() => removeItem(i)} className="text-hl-muted hover:text-hl-red text-[11px] cursor-pointer">✕</button>

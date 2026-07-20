@@ -101,4 +101,25 @@ public class SchemaValidatorTests
         var act = () => Parse(ValidTemplates.FullCrew);
         act.Should().NotThrow();
     }
+
+    [Fact]
+    public void Accepts_LabelSubFieldInRepeatable()
+    {
+        var act = () => Parse("""
+            meta: { game: g, sheet_type: reference, version: "1" }
+            sections:
+              - id: c
+                fields:
+                  - id: contacts
+                    type: repeatable
+                    count: 2
+                    item_fields:
+                      - { id: marked, type: checkbox }
+                      - { id: name, type: label }
+                      - { id: note, type: text }
+                    items:
+                      - { name: "Gagan, an academic" }
+            """);
+        act.Should().NotThrow();
+    }
 }

@@ -8,6 +8,7 @@ public static class SchemaValidator
     [
         "section", "text", "number", "checkbox", "checkbox-group", "radio", "badge-set",
         "track", "dual-track", "notes", "option-list", "grid", "xp-section", "repeatable",
+        "label",  // static, non-editable text (e.g. a printed contact name); content from `items`
     ];
 
     private static readonly HashSet<string> AllowedColors = ["gold", "blue", "red", "green", "purple"];

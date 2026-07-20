@@ -12,6 +12,7 @@ import { OptionListField } from './fields/OptionListField'
 import { GridField } from './fields/GridField'
 import { XpSectionField } from './fields/XpSectionField'
 import { RepeatableField } from './fields/RepeatableField'
+import { LabelField } from './fields/LabelField'
 
 /**
  * Dispatches a field to its component by `type`. `path` is the field's full
@@ -45,6 +46,7 @@ export function FieldView({ field, path }: { field: SchemaField; path: string })
     case 'grid': return <GridField field={field} path={path} />
     case 'xp-section': return <XpSectionField field={field} path={path} />
     case 'repeatable': return <RepeatableField field={field} path={path} />
+    case 'label': return <LabelField text={field.label ?? String(field.default ?? '')} />
     default: return <div className="text-hl-red text-[11px]">Unknown field type: {field.type}</div>
   }
 }
