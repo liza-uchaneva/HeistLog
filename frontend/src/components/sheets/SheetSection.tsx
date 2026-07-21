@@ -14,6 +14,32 @@ import { XpSectionField } from './fields/XpSectionField'
 import { RepeatableField } from './fields/RepeatableField'
 import { LabelField } from './fields/LabelField'
 
+// Field types that need the full row width (their own internal layout is wide),
+// so they span both columns even inside a two-column stat block.
+const WIDE_TYPES = new Set(['grid', 'option-list', 'repeatable', 'xp-section', 'notes', 'section'])
+
+/**
+ * Renders a section's fields. A section that holds stat tracks (`track` or
+ * `dual-track`) is treated as a stat block and laid out in two columns so
+ * compact stats like rep/turf/hold/heat/wanted/coin read side by side; wide
+ * field types still span the full row. Sections without tracks stack normally.
+ */
+function renderFields(fields: SchemaField[]) {
+  const isStatBlock = fields.some(f => f.type === 'track' || f.type === 'dual-track')
+  if (!isStatBlock) {
+    return fields.map(f => <FieldView key={f.id} field={f} path={f.id} />)
+  }
+  return (
+    <div className="grid grid-cols-2 gap-x-4">
+      {fields.map(f => (
+        <div key={f.id} className={WIDE_TYPES.has(f.type) ? 'col-span-2' : undefined}>
+          <FieldView field={f} path={f.id} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
 /**
  * Dispatches a field to its component by `type`. `path` is the field's full
  * fieldPath. Sections are transparent (children render at their own ids).
@@ -27,9 +53,7 @@ export function FieldView({ field, path }: { field: SchemaField; path: string })
         <div className="mb-3">
           {field.label && <div className="text-hl-text-2 text-[10px] tracking-[1px] uppercase mb-2">{field.label}</div>}
           <div className="flex flex-col">
-            {(field.fields ?? []).map(child => (
-              <FieldView key={child.id} field={child} path={child.id} />
-            ))}
+            {renderFields(field.fields ?? [])}
           </div>
         </div>
       )
@@ -59,9 +83,7 @@ export function SheetSection({ section }: { section: SchemaSection }) {
           {section.label}
         </div>
       )}
-      {section.fields.map(f => (
-        <FieldView key={f.id} field={f} path={f.id} />
-      ))}
+      {renderFields(section.fields)}
     </div>
   )
 }
