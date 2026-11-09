@@ -17,9 +17,11 @@ export function GridField({ field, path }: { field: SchemaField; path: string })
   const cy = (row: number) => (row - 1) * (CH + GY) + CH / 2
 
   return (
-    <div className="mb-3 overflow-x-auto">
+    <div className="mb-3">
       <FieldLabel text={field.label} />
-      <div className="relative" style={{ width, height }}>
+      <div className="overflow-x-auto">
+        {/* mx-auto centers the fixed-width board; still scrolls if the section is narrower */}
+        <div className="relative mx-auto" style={{ width, height }}>
         <svg width={width} height={height} className="absolute inset-0 pointer-events-none">
           {connections.map((conn, i) => (
             <line key={i}
@@ -47,6 +49,7 @@ export function GridField({ field, path }: { field: SchemaField; path: string })
             </div>
           )
         })}
+        </div>
       </div>
     </div>
   )

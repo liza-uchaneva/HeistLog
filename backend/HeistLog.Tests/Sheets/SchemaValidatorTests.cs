@@ -41,6 +41,16 @@ public class SchemaValidatorTests
     }
 
     [Fact]
+    public void Rejects_CheckboxGroupWhereGroupsDoNotSumToCount()
+    {
+        var act = () => Parse("""
+            meta: { game: g, sheet_type: crew, version: "1" }
+            sections: [ { id: s, fields: [ { id: v, type: checkbox-group, count: 12, groups: [4, 7] } ] } ]
+            """);
+        act.Should().Throw<SchemaValidationException>().WithMessage("*groups*");
+    }
+
+    [Fact]
     public void Rejects_RadioWithoutOptions()
     {
         var act = () => Parse("""

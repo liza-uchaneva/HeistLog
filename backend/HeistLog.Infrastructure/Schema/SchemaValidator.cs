@@ -67,6 +67,11 @@ public static class SchemaValidator
 
             case "checkbox-group":
                 if (f.Count is null) throw Err(f, "checkbox-group requires 'count'.");
+                if (f.Groups is not null)
+                {
+                    if (f.Groups.Any(g => g <= 0)) throw Err(f, "checkbox-group 'groups' sizes must be positive.");
+                    if (f.Groups.Sum() != f.Count) throw Err(f, "checkbox-group 'groups' must sum to 'count'.");
+                }
                 break;
 
             case "radio":

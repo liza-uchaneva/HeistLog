@@ -25,6 +25,7 @@ export interface SchemaField {
   max?: number
   min?: number
   count?: number
+  groups?: number[]               // checkbox-group: box-group sizes (sum to count); renders spaced chunks
   options?: string[]
   badges?: string[]
   addLabel?: string

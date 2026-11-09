@@ -83,4 +83,23 @@ public class SchemaParserTests
         fields[2].Choices.Should().HaveCount(2);
         fields[2].Choices![1].Count.Should().Be(2);
     }
+
+    [Fact]
+    public void Parse_CheckboxGroupWithGroups_BindsAndRoundTrips()
+    {
+        var yaml = """
+            meta: { game: HeistLog, sheet_type: crew, version: "1.0" }
+            sections:
+              - id: s
+                fields:
+                  - { id: vaults, label: VAULTS, type: checkbox-group, count: 12, groups: [4, 8] }
+            """;
+
+        var schema = _parser.Parse(yaml);
+        schema.Sections[0].Fields[0].Groups.Should().Equal(4, 8);
+
+        // survives the JSON round-trip that persists the schema for the frontend
+        var back = _parser.FromJson(_parser.ToJson(schema));
+        back.Sections[0].Fields[0].Groups.Should().Equal(4, 8);
+    }
 }

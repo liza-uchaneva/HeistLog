@@ -35,6 +35,7 @@ public sealed class SchemaField
     public int? Max { get; set; }
     public int? Min { get; set; }
     public int? Count { get; set; }
+    public List<int>? Groups { get; set; }        // checkbox-group: box-group sizes (must sum to Count)
     public List<string>? Options { get; set; }   // radio
     public List<string>? Badges { get; set; }    // badge-set
     public string? AddLabel { get; set; }        // notes
