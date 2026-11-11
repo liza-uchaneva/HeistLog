@@ -11,6 +11,7 @@ public interface ISheetService
     Task<SheetInstanceDto> CreateCharacterAsync(Guid gameId, string userId, Guid templateId);
     Task<IReadOnlyList<SheetInstanceSummaryDto>> ListInstancesAsync(Guid gameId, string userId);
     Task<SheetInstanceDto> GetInstanceAsync(Guid gameId, Guid instanceId, string userId);
+    Task<string> GetOwnerTypeAsync(Guid gameId, Guid instanceId);
     Task<string> DeleteInstanceAsync(Guid gameId, Guid instanceId, string userId);
     Task<bool> SetPlayersCanEditAsync(Guid gameId, Guid instanceId, string userId, bool value);
 

@@ -93,4 +93,16 @@ public class PlaybooksControllerTests(TestWebApplicationFactory factory)
         var resp = await gm.DeleteAsync($"/api/games/{gameId}/playbooks/{pb!.Id}");
         resp.StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
+
+    [Fact]
+    public async Task DeleteTemplate_UsedAsPlaybook_409()
+    {
+        var (gm, _, gameId) = await SetupAsync("pb-tdel-gm@test.com", "pb-tdel-p@test.com");
+        var templateId = await UploadAsync(gm, CharacterTemplate);
+        await gm.PostAsJsonAsync($"/api/games/{gameId}/playbooks", new { templateId });
+
+        var resp = await gm.DeleteAsync($"/api/templates/{templateId}");
+
+        resp.StatusCode.Should().Be(HttpStatusCode.Conflict);
+    }
 }

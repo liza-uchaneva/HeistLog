@@ -178,6 +178,12 @@ public class SheetService(AppDbContext db, ISchemaParser parser, IFieldPathResol
         return ToDto(inst, inst.Template.Name, values, notes);
     }
 
+    public async Task<string> GetOwnerTypeAsync(Guid gameId, Guid instanceId) =>
+        await db.SheetInstances
+            .Where(i => i.GameId == gameId && i.Id == instanceId)
+            .Select(i => i.OwnerType)
+            .FirstOrDefaultAsync() ?? throw new KeyNotFoundException();
+
     public async Task<string> DeleteInstanceAsync(Guid gameId, Guid instanceId, string userId)
     {
         var inst = await GetInstanceEntityAsync(gameId, instanceId, withValues: false);

@@ -103,7 +103,7 @@ public class SheetsController(ISheetService sheets, IHubContext<GameHub> hub) : 
         try
         {
             var value = await sheets.SetPlayersCanEditAsync(gameId, id, UserId, req.PlayersCanEdit);
-            await BroadcastAll(gameId, "SheetSettingsUpdated", new { instanceId = id, playersCanEdit = value });
+            await BroadcastSheet(gameId, await sheets.GetOwnerTypeAsync(gameId, id), "SheetSettingsUpdated", new { instanceId = id, playersCanEdit = value });
             return Ok(new { playersCanEdit = value });
         }
         catch (UnauthorizedAccessException) { return Forbid(); }
@@ -118,7 +118,7 @@ public class SheetsController(ISheetService sheets, IHubContext<GameHub> hub) : 
         {
             var note = await sheets.AddNoteAsync(gameId, id, UserId, request.Content, request.Visibility);
             if (note.Visibility == "Public")
-                await BroadcastAll(gameId, "SheetNoteAdded", new { instanceId = id, note });
+                await BroadcastSheet(gameId, await sheets.GetOwnerTypeAsync(gameId, id), "SheetNoteAdded", new { instanceId = id, note });
             else // Personal — only the author sees it
                 await hub.Clients.User(note.AuthorId).SendAsync("SheetNoteAdded", new { instanceId = id, note });
             return CreatedAtAction(nameof(AddNote), new { gameId, id }, note);
@@ -135,7 +135,7 @@ public class SheetsController(ISheetService sheets, IHubContext<GameHub> hub) : 
         {
             var result = await sheets.DeleteNoteAsync(gameId, id, noteId, UserId);
             if (result.Visibility == "Public")
-                await BroadcastAll(gameId, "SheetNoteRemoved", new { instanceId = id, noteId });
+                await BroadcastSheet(gameId, await sheets.GetOwnerTypeAsync(gameId, id), "SheetNoteRemoved", new { instanceId = id, noteId });
             else // Personal
                 await hub.Clients.User(result.AuthorId).SendAsync("SheetNoteRemoved", new { instanceId = id, noteId });
             return NoContent();
