@@ -11,6 +11,7 @@ import { GameSettingsModal } from '../components/GameSettingsModal'
 import { GameNav } from '../components/game/GameNav'
 import { GameSection } from '../components/game/GameSection'
 import { CrewPage } from './CrewPage'
+import { CharactersPage } from './CharactersPage'
 
 function RoleBadge({ role }: { role: string }) {
   const isGm = role === 'GM'
@@ -27,7 +28,7 @@ function RoleBadge({ role }: { role: string }) {
   )
 }
 
-export function GamePage({ section = 'game' }: { section?: 'game' | 'crew' }) {
+export function GamePage({ section = 'game' }: { section?: 'game' | 'crew' | 'characters' }) {
   const { id } = useParams<{ id: string }>()
   const { user, logout } = useAuth()
   const navigate = useNavigate()
@@ -226,6 +227,7 @@ export function GamePage({ section = 'game' }: { section?: 'game' | 'crew' }) {
                 />
               )}
               {section === 'crew' && <CrewPage />}
+              {section === 'characters' && <CharactersPage />}
             </div>
           </div>
         )}

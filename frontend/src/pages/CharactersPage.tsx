@@ -45,6 +45,11 @@ export function CharactersPage() {
         participants={game.participants}
         characters={characters}
         currentUserId={user?.id ?? ''}
+        isGm={isGm}
+        onDelete={async sheetId => {
+          await sheetsApi.deleteSheet(id!, sheetId)
+          queryClient.invalidateQueries({ queryKey: ['sheets', id] })
+        }}
       />
       {!isGm && !myCharacter && <PlaybookPicker gameId={id!} />}
     </div>

@@ -45,6 +45,7 @@ function AppRoutes() {
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/game/:id" element={<GamePage />} />
           <Route path="/game/:id/crew" element={<GamePage section="crew" />} />
+          <Route path="/game/:id/characters" element={<GamePage section="characters" />} />
           <Route path="/game/:id/sheets/:sheetId" element={<SheetPage />} />
           <Route path="/game-ended" element={<GameEndedPage />} />
         </Route>

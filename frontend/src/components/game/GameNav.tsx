@@ -19,7 +19,7 @@ export function GameNav({ gameId }: { gameId: string }) {
   return (
     <nav className="flex flex-row gap-1 md:w-28 md:shrink-0 md:flex-col">
       {item(`/game/${gameId}`, 'Game', { end: true })}
-      {item(`/game/${gameId}/characters`, 'Characters', { disabled: true })}
+      {item(`/game/${gameId}/characters`, 'Characters')}
       {item(`/game/${gameId}/crew`, 'Crew')}
       {item(`/game/${gameId}/map`, 'Map', { disabled: true })}
     </nav>
