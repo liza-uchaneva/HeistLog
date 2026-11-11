@@ -48,6 +48,13 @@ public class SheetService(AppDbContext db, ISchemaParser parser, IFieldPathResol
         IReadOnlyList<SheetValueDto>? initialValues = null, bool? playersCanEdit = null)
     {
         await EnsureGmAsync(gameId, userId);
+        return await CreateInstanceCoreAsync(gameId, userId, templateId, ownerType, ownerId, initialValues, playersCanEdit);
+    }
+
+    private async Task<SheetInstanceDto> CreateInstanceCoreAsync(
+        Guid gameId, string userId, Guid templateId, string ownerType, string? ownerId,
+        IReadOnlyList<SheetValueDto>? initialValues, bool? playersCanEdit)
+    {
         var t = await db.SheetTemplates.FirstOrDefaultAsync(x => x.Id == templateId && !x.IsDeleted)
             ?? throw new KeyNotFoundException();
 
@@ -105,6 +112,24 @@ public class SheetService(AppDbContext db, ISchemaParser parser, IFieldPathResol
         await db.SaveChangesAsync();
 
         return ToDto(inst, t.Name, valueDtos, []);
+    }
+
+    public async Task<SheetInstanceDto> CreateCharacterAsync(Guid gameId, string userId, Guid templateId)
+    {
+        await EnsureParticipantAsync(gameId, userId);
+
+        var inPlaybookSet = await db.GamePlaybooks
+            .AnyAsync(p => p.GameId == gameId && p.TemplateId == templateId);
+        if (!inPlaybookSet)
+            throw new ArgumentException("That playbook is not available in this game.");
+
+        var alreadyHasCharacter = await db.SheetInstances
+            .AnyAsync(i => i.GameId == gameId && i.OwnerType == "character" && i.OwnerId == userId);
+        if (alreadyHasCharacter)
+            throw new ArgumentException("You already have a character in this game.");
+
+        return await CreateInstanceCoreAsync(
+            gameId, userId, templateId, "character", userId, initialValues: null, playersCanEdit: null);
     }
 
     // Walk the schema and yield (fieldPath, value) for every repeatable `items` default.
