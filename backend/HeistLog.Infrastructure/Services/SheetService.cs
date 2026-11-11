@@ -178,12 +178,18 @@ public class SheetService(AppDbContext db, ISchemaParser parser, IFieldPathResol
         return ToDto(inst, inst.Template.Name, values, notes);
     }
 
-    public async Task DeleteInstanceAsync(Guid gameId, Guid instanceId, string userId)
+    public async Task<string> DeleteInstanceAsync(Guid gameId, Guid instanceId, string userId)
     {
-        await EnsureGmAsync(gameId, userId);
         var inst = await GetInstanceEntityAsync(gameId, instanceId, withValues: false);
+        var isGm = await db.GameParticipants
+            .AnyAsync(p => p.GameId == gameId && p.UserId == userId && p.Role == GameRole.GM);
+        var isOwner = inst.OwnerType == "character" && inst.OwnerId == userId;
+        if (!isGm && !isOwner) throw new UnauthorizedAccessException();
+
+        var ownerType = inst.OwnerType;
         db.SheetInstances.Remove(inst);   // cascade removes values
         await db.SaveChangesAsync();
+        return ownerType;
     }
 
     public async Task<bool> SetPlayersCanEditAsync(Guid gameId, Guid instanceId, string userId, bool value)
@@ -195,7 +201,7 @@ public class SheetService(AppDbContext db, ISchemaParser parser, IFieldPathResol
         return value;
     }
 
-    public async Task<(Guid, string, JsonElement?)> PatchFieldAsync(
+    public async Task<(Guid, string, string, JsonElement?)> PatchFieldAsync(
         Guid gameId, Guid instanceId, string userId, string fieldPath, JsonElement? value)
     {
         await EnsureParticipantAsync(gameId, userId);
@@ -222,7 +228,7 @@ public class SheetService(AppDbContext db, ISchemaParser parser, IFieldPathResol
                 db.SheetValues.Remove(existing);
                 await db.SaveChangesAsync();
             }
-            return (instanceId, fieldPath, null);
+            return (instanceId, inst.OwnerType, fieldPath, null);
         }
 
         var json = value.Value.GetRawText();
@@ -245,7 +251,7 @@ public class SheetService(AppDbContext db, ISchemaParser parser, IFieldPathResol
             existing.UpdatedByUserId = userId;
         }
         await db.SaveChangesAsync();
-        return (instanceId, fieldPath, value);
+        return (instanceId, inst.OwnerType, fieldPath, value);
     }
 
     private static SheetValueDto ToValueDto(SheetValue v) =>

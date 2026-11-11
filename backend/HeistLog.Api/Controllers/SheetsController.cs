@@ -60,7 +60,7 @@ public class SheetsController(ISheetService sheets, IHubContext<GameHub> hub) : 
         {
             var dto = await sheets.CreateInstanceAsync(
                 gameId, UserId, req.TemplateId, ownerType, req.OwnerId, req.InitialValues, req.PlayersCanEdit);
-            await BroadcastAll(gameId, "SheetInstanceCreated",
+            await BroadcastSheet(gameId, dto.OwnerType, "SheetInstanceCreated",
                 new { instanceId = dto.Id, templateName = dto.TemplateName, ownerType = dto.OwnerType, ownerId = dto.OwnerId });
             return CreatedAtAction(nameof(Get), new { gameId, id = dto.Id }, dto);
         }
@@ -89,8 +89,8 @@ public class SheetsController(ISheetService sheets, IHubContext<GameHub> hub) : 
     {
         try
         {
-            await sheets.DeleteInstanceAsync(gameId, id, UserId);
-            await BroadcastAll(gameId, "SheetInstanceDeleted", new { instanceId = id });
+            var ownerType = await sheets.DeleteInstanceAsync(gameId, id, UserId);
+            await BroadcastSheet(gameId, ownerType, "SheetInstanceDeleted", new { instanceId = id });
             return NoContent();
         }
         catch (UnauthorizedAccessException) { return Forbid(); }
@@ -150,9 +150,9 @@ public class SheetsController(ISheetService sheets, IHubContext<GameHub> hub) : 
         if (string.IsNullOrWhiteSpace(req.FieldPath)) return BadRequest("fieldPath is required.");
         try
         {
-            var (instanceId, fieldPath, value) = await sheets.PatchFieldAsync(gameId, id, UserId, req.FieldPath, req.Value);
+            var (instanceId, ownerType, fieldPath, value) = await sheets.PatchFieldAsync(gameId, id, UserId, req.FieldPath, req.Value);
             object? outValue = value is null ? null : JsonSerializer.Deserialize<object>(value.Value.GetRawText());
-            await BroadcastAll(gameId, "SheetFieldUpdated",
+            await BroadcastSheet(gameId, ownerType, "SheetFieldUpdated",
                 new { instanceId, fieldPath, value = outValue, updatedByUserId = UserId });
             return Ok(new { fieldPath, value = outValue });
         }

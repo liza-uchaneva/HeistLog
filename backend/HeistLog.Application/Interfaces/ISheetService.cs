@@ -11,7 +11,7 @@ public interface ISheetService
     Task<SheetInstanceDto> CreateCharacterAsync(Guid gameId, string userId, Guid templateId);
     Task<IReadOnlyList<SheetInstanceSummaryDto>> ListInstancesAsync(Guid gameId, string userId);
     Task<SheetInstanceDto> GetInstanceAsync(Guid gameId, Guid instanceId, string userId);
-    Task DeleteInstanceAsync(Guid gameId, Guid instanceId, string userId);
+    Task<string> DeleteInstanceAsync(Guid gameId, Guid instanceId, string userId);
     Task<bool> SetPlayersCanEditAsync(Guid gameId, Guid instanceId, string userId, bool value);
 
     Task<EntityNoteDto> AddNoteAsync(Guid gameId, Guid instanceId, string userId, string content, string visibility);
@@ -22,6 +22,6 @@ public interface ISheetService
     /// Returns the (instanceId, fieldPath, value) to broadcast. Throws ArgumentException on
     /// invalid path/value, UnauthorizedAccessException on permission failure, KeyNotFoundException if missing.
     /// </summary>
-    Task<(Guid instanceId, string fieldPath, JsonElement? value)> PatchFieldAsync(
+    Task<(Guid instanceId, string ownerType, string fieldPath, JsonElement? value)> PatchFieldAsync(
         Guid gameId, Guid instanceId, string userId, string fieldPath, JsonElement? value);
 }
