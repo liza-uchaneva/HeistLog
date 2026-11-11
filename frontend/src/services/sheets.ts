@@ -85,6 +85,13 @@ export interface SheetInstanceSummaryDto {
   playersCanEdit: boolean
 }
 
+export interface PlaybookDto {
+  id: string
+  templateId: string
+  name: string
+  sortOrder: number
+}
+
 // ---- API ----
 
 export const sheetsApi = {
@@ -171,5 +178,23 @@ export const sheetsApi = {
     fetchJson<{ fieldPath: string; value: unknown }>(`/api/games/${gameId}/sheets/${id}/fields`, {
       method: 'PATCH',
       body: JSON.stringify({ fieldPath, value }),
+    }),
+
+  listPlaybooks: (gameId: string) =>
+    fetchJson<PlaybookDto[]>(`/api/games/${gameId}/playbooks`),
+
+  addPlaybook: (gameId: string, templateId: string) =>
+    fetchJson<PlaybookDto>(`/api/games/${gameId}/playbooks`, {
+      method: 'POST',
+      body: JSON.stringify({ templateId }),
+    }),
+
+  removePlaybook: (gameId: string, playbookId: string) =>
+    fetchJson<void>(`/api/games/${gameId}/playbooks/${playbookId}`, { method: 'DELETE' }),
+
+  createCharacter: (gameId: string, templateId: string) =>
+    fetchJson<SheetInstanceDto>(`/api/games/${gameId}/characters`, {
+      method: 'POST',
+      body: JSON.stringify({ templateId }),
     }),
 }
