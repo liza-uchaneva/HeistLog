@@ -209,6 +209,34 @@ namespace HeistLog.Infrastructure.Data.Migrations
                     b.ToTable("GameParticipants");
                 });
 
+            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.GamePlaybook", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("GameId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TemplateId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TemplateId");
+
+                    b.HasIndex("GameId", "TemplateId")
+                        .IsUnique();
+
+                    b.ToTable("GamePlaybooks");
+                });
+
             modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.ObserverLink", b =>
                 {
                     b.Property<Guid>("Id")
@@ -313,9 +341,11 @@ namespace HeistLog.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("GameId");
-
                     b.HasIndex("TemplateId");
+
+                    b.HasIndex("GameId", "OwnerId")
+                        .IsUnique()
+                        .HasFilter("\"OwnerType\" = 'character'");
 
                     b.ToTable("SheetInstances");
                 });
@@ -737,6 +767,25 @@ namespace HeistLog.Infrastructure.Data.Migrations
                     b.Navigation("Game");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.GamePlaybook", b =>
+                {
+                    b.HasOne("HeistLog.Infrastructure.Data.Entities.Game", "Game")
+                        .WithMany()
+                        .HasForeignKey("GameId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("HeistLog.Infrastructure.Data.Entities.SheetTemplate", "Template")
+                        .WithMany()
+                        .HasForeignKey("TemplateId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Game");
+
+                    b.Navigation("Template");
                 });
 
             modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.ObserverLink", b =>
