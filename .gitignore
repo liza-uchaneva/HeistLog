@@ -27,3 +27,7 @@ dist/
 .DS_Store
 Thumbs.db
 .superpowers/
+
+# Local AI-assistant notes — keep out of the public repo
+docs/superpowers/
+CLAUDE.md
