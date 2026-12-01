@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using FluentAssertions;
 using HeistLog.Application.DTOs;
@@ -94,5 +95,29 @@ public class PlacesControllerTests(TestWebApplicationFactory factory)
         var dto = await resp.Content.ReadFromJsonAsync<PlaceDto>();
         dto!.LinkedClocks.Should().HaveCount(1);
         dto.LinkedClocks[0].Name.Should().Be("Burn Timer");
+    }
+
+    private static MultipartFormDataContent JpegOfSize(int bytes)
+    {
+        var data = new byte[bytes];
+        data[0] = 0xFF; data[1] = 0xD8; data[2] = 0xFF;
+        var file = new ByteArrayContent(data);
+        file.Headers.ContentType = MediaTypeHeaderValue.Parse("image/jpeg");
+        var form = new MultipartFormDataContent();
+        form.Add(file, "image", "photo.jpg");
+        return form;
+    }
+
+    [Fact]
+    public async Task UploadImage_Over5MB_400()
+    {
+        var (gm, _, gameId) = await SetupGameAsync("places-big-gm@test.com", "places-big-p@test.com");
+        var created = await (await gm.PostAsJsonAsync($"/api/games/{gameId}/places", new { name = "Huge", description = (string?)null }))
+            .Content.ReadFromJsonAsync<PlaceDto>();
+
+        var resp = await gm.PostAsync($"/api/games/{gameId}/places/{created!.Id}/image", JpegOfSize(5 * 1024 * 1024 + 1));
+
+        resp.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await resp.Content.ReadAsStringAsync()).Should().Contain("5 MB");
     }
 }

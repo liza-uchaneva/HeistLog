@@ -1,4 +1,5 @@
 // frontend/src/services/api.ts
+import { prepareImageForUpload, uploadErrorMessage } from './imageUpload'
 
 export interface UserDto {
   id: string
@@ -237,13 +238,13 @@ export const api = {
 
   uploadPersonImage: async (gameId: string, personId: string, file: File): Promise<PersonDto> => {
     const form = new FormData()
-    form.append('image', file)
+    form.append('image', await prepareImageForUpload(file))
     const res = await fetch(`/api/games/${gameId}/people/${personId}/image`, {
       method: 'POST',
       credentials: 'include',
       body: form,
     })
-    if (!res.ok) throw new Error(`${res.status} ${res.statusText}`)
+    if (!res.ok) throw new Error(await uploadErrorMessage(res))
     return res.json()
   },
 
@@ -292,13 +293,13 @@ export const api = {
 
   uploadPlaceImage: async (gameId: string, placeId: string, file: File): Promise<PlaceDto> => {
     const form = new FormData()
-    form.append('image', file)
+    form.append('image', await prepareImageForUpload(file))
     const res = await fetch(`/api/games/${gameId}/places/${placeId}/image`, {
       method: 'POST',
       credentials: 'include',
       body: form,
     })
-    if (!res.ok) throw new Error(`${res.status} ${res.statusText}`)
+    if (!res.ok) throw new Error(await uploadErrorMessage(res))
     return res.json()
   },
 
