@@ -84,4 +84,29 @@ public class FieldPathResolverTests
         // a label is static/non-editable: PATCHing it is rejected
         _resolver.Validate(schema, "contacts[0].name", J("\"x\"")).Should().NotBeNull();
     }
+
+    // ---- text-table ----
+
+    private SheetSchema Harm => _parser.Parse(SchemaValidatorTests.HarmYaml);
+
+    [Fact] public void TextTable_Cell_String_Ok() =>
+        _resolver.Validate(Harm, "harm.lesser.b", J("\"Bruised\"")).Should().BeNull();
+
+    [Fact] public void TextTable_Cell_Null_Ok() =>
+        _resolver.Validate(Harm, "harm.lesser.b", null).Should().BeNull();
+
+    [Fact] public void TextTable_UnknownRow_Rejected() =>
+        _resolver.Validate(Harm, "harm.nope.a", J("\"x\"")).Should().NotBeNull();
+
+    [Fact] public void TextTable_UnknownCell_Rejected() =>
+        _resolver.Validate(Harm, "harm.severe.b", J("\"x\"")).Should().NotBeNull();
+
+    [Fact] public void TextTable_NonString_Rejected() =>
+        _resolver.Validate(Harm, "harm.lesser.a", J("5")).Should().NotBeNull();
+
+    [Fact] public void TextTable_MissingCellSegment_Rejected() =>
+        _resolver.Validate(Harm, "harm.lesser", J("\"x\"")).Should().NotBeNull();
+
+    [Fact] public void TextTable_TooDeep_Rejected() =>
+        _resolver.Validate(Harm, "harm.lesser.a.x", J("\"x\"")).Should().NotBeNull();
 }

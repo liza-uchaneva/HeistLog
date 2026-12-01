@@ -9,7 +9,7 @@ namespace HeistLog.Infrastructure.Schema;
 /// Sections are transparent (they don't appear in paths). Composite fields add
 /// a leaf segment: dual-track .{sideId}, grid .r{n}c{n}, badge-set .{badgeId},
 /// option-list .{optionId}, xp-section .track | .{blankId}, notes .{anyId},
-/// repeatable [i].{subId}…  A null value (delete) is accepted on any valid leaf.
+/// text-table .{rowId}.{cellId}, repeatable [i].{subId}…  A null value (delete) is accepted on any valid leaf.
 /// </summary>
 public sealed class FieldPathResolver : IFieldPathResolver
 {
@@ -107,6 +107,16 @@ public sealed class FieldPathResolver : IFieldPathResolver
                 if (isLast) return $"notes '{f.Id}' needs an entry id segment.";
                 if (i + 1 != segs.Count - 1) return TooDeep(f.Id);
                 return ExpectString(value, segs[i + 1].Id);
+            }
+
+            case "text-table":
+            {
+                if (i + 2 != segs.Count - 1) return $"text-table '{f.Id}' needs .{{rowId}}.{{cellId}}.";
+                var row = (f.TableRows ?? []).FirstOrDefault(r => r.Id == segs[i + 1].Id);
+                if (row is null) return $"Unknown row '{segs[i + 1].Id}' on text-table '{f.Id}'.";
+                var cellId = segs[i + 2].Id;
+                if (row.Cells.All(c => c.Id != cellId)) return $"Unknown cell '{cellId}' in row '{row.Id}' on '{f.Id}'.";
+                return ExpectString(value, cellId);
             }
 
             case "repeatable":

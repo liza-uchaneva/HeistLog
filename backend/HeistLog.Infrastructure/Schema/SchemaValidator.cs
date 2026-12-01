@@ -8,6 +8,7 @@ public static class SchemaValidator
     [
         "section", "text", "number", "checkbox", "checkbox-group", "radio", "badge-set",
         "track", "dual-track", "notes", "option-list", "grid", "xp-section", "repeatable",
+        "text-table",
         "label",  // static, non-editable text (e.g. a printed contact name); content from `items`
     ];
 
@@ -115,6 +116,8 @@ public static class SchemaValidator
 
             case "repeatable":
                 if (f.ItemFields is null || f.ItemFields.Count == 0) throw Err(f, "repeatable requires 'item_fields'.");
+                if (f.ItemFields.Any(x => x.Type == "text-table"))
+                    throw Err(f, "text-table cannot be used inside a repeatable.");
                 ValidateFields(f.ItemFields, depth + 1);
                 var itemIds = new HashSet<string>(f.ItemFields.Select(x => x.Id));
                 foreach (var item in f.Items ?? [])
@@ -126,6 +129,26 @@ public static class SchemaValidator
             case "section":
                 ValidateFields(f.Fields ?? [], depth + 1);
                 break;
+
+            case "text-table":
+            {
+                if (f.TableRows is null || f.TableRows.Count == 0) throw Err(f, "text-table requires non-empty 'table_rows'.");
+                var rowIds = new HashSet<string>();
+                foreach (var row in f.TableRows)
+                {
+                    if (string.IsNullOrWhiteSpace(row.Id)) throw Err(f, "every table_rows entry needs an id.");
+                    if (!rowIds.Add(row.Id)) throw Err(f, $"Duplicate row id '{row.Id}'.");
+                    if (row.Cells.Count == 0) throw Err(f, $"row '{row.Id}' needs at least one cell.");
+                    var cellIds = new HashSet<string>();
+                    foreach (var cell in row.Cells)
+                    {
+                        if (string.IsNullOrWhiteSpace(cell.Id)) throw Err(f, $"every cell in row '{row.Id}' needs an id.");
+                        if (!cellIds.Add(cell.Id)) throw Err(f, $"Duplicate cell id '{cell.Id}' in row '{row.Id}'.");
+                        if (cell.Width is <= 0) throw Err(f, $"cell '{row.Id}.{cell.Id}' width must be greater than 0.");
+                    }
+                }
+                break;
+            }
         }
     }
 
