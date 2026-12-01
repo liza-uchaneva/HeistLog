@@ -1,3 +1,4 @@
+using HeistLog.Infrastructure.Schema;
 using System.Text.Json;
 using HeistLog.Application.DTOs;
 using HeistLog.Application.Interfaces;
@@ -70,12 +71,12 @@ public class SheetService(AppDbContext db, ISchemaParser parser, IFieldPathResol
             CreatedAt = DateTimeOffset.UtcNow,
         };
 
-        // Seed values: template `items` defaults first, then caller-provided initialValues override.
+        // Seed values: template defaults (repeatable `items`, text-table cell and clock `default`s) first, then caller-provided initialValues override.
         var schema = parser.FromJson(t.SchemaJson);
         var seeded = new Dictionary<string, JsonElement>();
 
         foreach (var section in schema.Sections)
-            foreach (var (path, value) in CollectRepeatableItemDefaults(section.Fields))
+            foreach (var (path, value) in CollectTemplateDefaults(section.Fields))
             {
                 // Template defaults are best-effort: skip any that don't match the field's type/bounds.
                 if (resolver.Validate(schema, path, value) == null)
@@ -134,7 +135,7 @@ public class SheetService(AppDbContext db, ISchemaParser parser, IFieldPathResol
 
     // Walk the schema and yield (fieldPath, value) for every repeatable `items` default.
     // Sections are transparent to field paths; only a repeatable's index adds a path segment.
-    private static IEnumerable<(string Path, JsonElement Value)> CollectRepeatableItemDefaults(
+    private static IEnumerable<(string Path, JsonElement Value)> CollectTemplateDefaults(
         IEnumerable<SchemaField> fields, string prefix = "")
     {
         foreach (var f in fields)
@@ -142,7 +143,7 @@ public class SheetService(AppDbContext db, ISchemaParser parser, IFieldPathResol
             switch (f.Type)
             {
                 case "section" when f.Fields is not null:
-                    foreach (var d in CollectRepeatableItemDefaults(f.Fields, prefix))
+                    foreach (var d in CollectTemplateDefaults(f.Fields, prefix))
                         yield return d;
                     break;
 
@@ -151,9 +152,24 @@ public class SheetService(AppDbContext db, ISchemaParser parser, IFieldPathResol
                         foreach (var kv in f.Items[i])
                             yield return ($"{prefix}{f.Id}[{i}].{kv.Key}", ToElement(kv.Value));
                     break;
+
+                case "text-table" when f.TableRows is not null:
+                    foreach (var row in f.TableRows)
+                        foreach (var cell in row.Cells)
+                            if (cell.Default is not null && TextOf(cell.Default) is { Length: > 0 } text)
+                                yield return ($"{prefix}{f.Id}.{row.Id}.{cell.Id}", JsonSerializer.SerializeToElement(text));
+                    break;
+
+                // YAML scalars arrive as strings; store the clock fill as a JSON number.
+                case "clock" when SchemaValues.TryGetInt(f.Default, out var fill) && fill > 0:
+                    yield return ($"{prefix}{f.Id}", JsonSerializer.SerializeToElement(fill));
+                    break;
             }
         }
     }
+
+    private static string? TextOf(object value) =>
+        value is JsonElement je ? (je.ValueKind == JsonValueKind.String ? je.GetString() : je.GetRawText()) : value.ToString();
 
     private static JsonElement ToElement(object? value) =>
         value is JsonElement je ? je : JsonSerializer.SerializeToElement(value);
