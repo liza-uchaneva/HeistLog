@@ -28,6 +28,5 @@ dist/
 Thumbs.db
 .superpowers/
 
-# Local AI-assistant notes — keep out of the public repo
-docs/superpowers/
-CLAUDE.md
+# User-uploaded person/place pictures (runtime data, not source)
+backend/HeistLog.Api/uploads/

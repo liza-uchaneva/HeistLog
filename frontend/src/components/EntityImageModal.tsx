@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 interface EntityImageModalProps {
   imageUrl: string | null
@@ -13,6 +13,8 @@ export function EntityImageModal({
   imageUrl, entityName, isGm, onUpload, onRemove, onClose,
 }: EntityImageModalProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const [uploading, setUploading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -24,10 +26,18 @@ export function EntityImageModal({
 
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
-    if (!file) return
-    await onUpload(file)
     e.target.value = ''
-    onClose()
+    if (!file) return
+    setError(null)
+    setUploading(true)
+    try {
+      await onUpload(file)
+      onClose()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Upload failed.')
+    } finally {
+      setUploading(false)
+    }
   }
 
   async function handleRemove() {
@@ -57,6 +67,8 @@ export function EntityImageModal({
 
         {/* Image / upload prompt / empty state */}
         <div className="p-4">
+          {uploading && <div className="mb-2 text-hl-muted text-[11px]">Uploading…</div>}
+          {error && <div className="mb-2 text-hl-red text-[11px]">{error}</div>}
           {imageUrl ? (
             <img
               src={imageUrl}

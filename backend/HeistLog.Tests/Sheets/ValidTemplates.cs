@@ -151,5 +151,63 @@ public static class ValidTemplates
                 fields:
                   - { id: sub_track, label: Sub track, type: track, max: 4 }
                   - { id: sub_check, label: Sub checkbox, type: checkbox-group, count: 2 }
+
+          - id: text_table_fields
+            label: TEXT TABLE
+            fields:
+              - id: harm
+                label: Harm-style table
+                type: text-table
+                table_rows:
+                  - id: severe
+                    label: "3"
+                    note: "Need help"
+                    cells:
+                      - { id: a, placeholder: "Severe" }
+                  - id: moderate
+                    label: "2"
+                    note: "-1d"
+                    cells:
+                      - { id: a }
+                  - id: lesser
+                    label: "1"
+                    note: "Less effect"
+                    cells:
+                      - { id: a }
+                      - { id: b }
+              - id: loadout
+                label: Widths, captions and descriptions
+                type: text-table
+                table_rows:
+                  - id: main
+                    label: "★"
+                    note: "Main hand"
+                    cells:
+                      - { id: weapon, label: Weapon, width: 3, placeholder: "e.g. heavy club" }
+                      - { id: load, label: Load, width: 1, default: "1" }
+                  - id: pack
+                    label: "◆"
+                    note: "Pack"
+                    description: "Three slots: anything you can carry on your back."
+                    cells:
+                      - { id: a, label: Item }
+                      - { id: b, label: Item }
+                      - { id: c, label: Item }
+
+          - id: clock_fields
+            label: CLOCK
+            fields:
+              - { id: clock_gold, label: Four (gold), type: clock, segments: 4, default: 1 }
+              - { id: clock_red, label: Six (red), type: clock, segments: 6, color: red }
+              - { id: clock_blue, label: Eight (blue), type: clock, segments: 8, color: blue }
+              - { id: clock_green, label: Five (green), type: clock, segments: 5, color: green }
+              - { id: clock_track, label: Track beside clocks, type: track, max: 4 }
+
+          - id: triangle_fields
+            label: TRIANGLE TOGGLE
+            fields:
+              - { id: tri_one, label: First line, type: triangle-toggle }
+              - { id: tri_two, label: Second line, type: triangle-toggle }
+              - { id: tri_purple, label: Purple line, type: triangle-toggle, color: purple }
         """;
 }

@@ -132,4 +132,149 @@ public class SchemaValidatorTests
             """);
         act.Should().NotThrow();
     }
+
+    // ---- text-table ----
+
+    private const string Head = "meta: { game: g, sheet_type: character, version: \"1\" }\n";
+
+    internal const string HarmYaml = """
+        meta: { game: g, sheet_type: character, version: "1" }
+        sections:
+          - id: s
+            fields:
+              - id: harm
+                label: HARM
+                type: text-table
+                table_rows:
+                  - id: severe
+                    label: "3"
+                    note: "Need help"
+                    cells:
+                      - { id: a, placeholder: "Severe harm" }
+                  - id: moderate
+                    label: "2"
+                    note: "-1d"
+                    cells:
+                      - { id: a }
+                  - id: lesser
+                    label: "1"
+                    note: "Less effect"
+                    cells:
+                      - { id: a }
+                      - { id: b }
+        """;
+
+    private static string TT(string body) => Head + "sections:\n  - id: s\n    fields:\n      - id: t\n        type: text-table\n" + body;
+
+    [Fact]
+    public void Accepts_TextTable_HarmExample() =>
+        ((Action)(() => Parse(HarmYaml))).Should().NotThrow();
+
+    [Fact]
+    public void Rejects_TextTableWithoutRows() =>
+        ((Action)(() => Parse(TT("")))).Should().Throw<SchemaValidationException>().WithMessage("*table_rows*");
+
+    [Fact]
+    public void Rejects_TextTableRowWithoutCells() =>
+        ((Action)(() => Parse(TT("        table_rows:\n          - { id: r1 }\n"))))
+            .Should().Throw<SchemaValidationException>().WithMessage("*cell*");
+
+    [Fact]
+    public void Rejects_DuplicateRowId() =>
+        ((Action)(() => Parse(TT(
+            "        table_rows:\n" +
+            "          - { id: r1, cells: [ { id: a } ] }\n" +
+            "          - { id: r1, cells: [ { id: a } ] }\n"))))
+            .Should().Throw<SchemaValidationException>().WithMessage("*Duplicate*");
+
+    [Fact]
+    public void Rejects_DuplicateCellIdInRow() =>
+        ((Action)(() => Parse(TT(
+            "        table_rows:\n" +
+            "          - { id: r1, cells: [ { id: a }, { id: a } ] }\n"))))
+            .Should().Throw<SchemaValidationException>().WithMessage("*Duplicate*");
+
+    [Fact]
+    public void Accepts_SameCellIdInDifferentRows() =>
+        ((Action)(() => Parse(TT(
+            "        table_rows:\n" +
+            "          - { id: r1, cells: [ { id: a } ] }\n" +
+            "          - { id: r2, cells: [ { id: a } ] }\n")))).Should().NotThrow();
+
+    [Fact]
+    public void Rejects_TextTableZeroWidth() =>
+        ((Action)(() => Parse(TT(
+            "        table_rows:\n" +
+            "          - { id: r1, cells: [ { id: a, width: 0 } ] }\n"))))
+            .Should().Throw<SchemaValidationException>().WithMessage("*width*");
+
+    [Fact]
+    public void Rejects_TextTableInsideRepeatable()
+    {
+        var act = () => Parse("""
+            meta: { game: g, sheet_type: character, version: "1" }
+            sections:
+              - id: s
+                fields:
+                  - id: rows
+                    type: repeatable
+                    item_fields:
+                      - id: t
+                        type: text-table
+                        table_rows:
+                          - { id: r1, cells: [ { id: a } ] }
+            """);
+        act.Should().Throw<SchemaValidationException>().WithMessage("*repeatable*");
+    }
+
+    // ---- clock / triangle-toggle ----
+
+    private static string One(string field) => Head + "sections:\n  - id: s\n    fields:\n      - " + field + "\n";
+
+    [Fact] public void Accepts_Clock() =>
+        ((Action)(() => Parse(One("{ id: c, type: clock, segments: 4 }")))).Should().NotThrow();
+
+    [Fact] public void Accepts_ClockWithColorAndDefault() =>
+        ((Action)(() => Parse(One("{ id: c, type: clock, segments: 6, color: purple, default: 2 }")))).Should().NotThrow();
+
+    [Fact] public void Rejects_ClockWithoutSegments() =>
+        ((Action)(() => Parse(One("{ id: c, type: clock }"))))
+            .Should().Throw<SchemaValidationException>().WithMessage("*segments*");
+
+    [Fact] public void Rejects_ClockSegmentsTooFew() =>
+        ((Action)(() => Parse(One("{ id: c, type: clock, segments: 1 }"))))
+            .Should().Throw<SchemaValidationException>().WithMessage("*segments*");
+
+    [Fact] public void Rejects_ClockSegmentsTooMany() =>
+        ((Action)(() => Parse(One("{ id: c, type: clock, segments: 13 }"))))
+            .Should().Throw<SchemaValidationException>().WithMessage("*segments*");
+
+    [Fact] public void Rejects_ClockUnknownColor() =>
+        ((Action)(() => Parse(One("{ id: c, type: clock, segments: 4, color: pink }"))))
+            .Should().Throw<SchemaValidationException>().WithMessage("*color*");
+
+    [Fact] public void Rejects_ClockDefaultOutOfRange() =>
+        ((Action)(() => Parse(One("{ id: c, type: clock, segments: 4, default: 9 }"))))
+            .Should().Throw<SchemaValidationException>().WithMessage("*default*");
+
+    [Fact] public void Accepts_ClockDefaultWithinRange() =>
+        ((Action)(() => Parse(One("{ id: c, type: clock, segments: 4, default: 4 }")))).Should().NotThrow();
+
+    [Fact] public void Accepts_TriangleToggle()
+    {
+        ((Action)(() => Parse(One("{ id: t, label: Bluecoats, type: triangle-toggle }")))).Should().NotThrow();
+        ((Action)(() => Parse(One("{ id: t, type: triangle-toggle, color: green }")))).Should().NotThrow();
+    }
+
+    [Fact] public void Rejects_TriangleToggleUnknownColor() =>
+        ((Action)(() => Parse(One("{ id: t, type: triangle-toggle, color: pink }"))))
+            .Should().Throw<SchemaValidationException>().WithMessage("*color*");
+
+    [Fact] public void Rejects_TextTableNullCells_WithValidationError() =>
+        ((Action)(() => Parse(TT("        table_rows:\n          - id: r1\n            cells:\n"))))
+            .Should().Throw<SchemaValidationException>().WithMessage("*cell*");
+
+    [Fact] public void Rejects_TextTableNullRowEntry_WithValidationError() =>
+        ((Action)(() => Parse(TT("        table_rows:\n          -\n"))))
+            .Should().Throw<SchemaValidationException>().WithMessage("*id*");
 }

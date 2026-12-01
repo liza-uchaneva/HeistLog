@@ -21,6 +21,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<SheetInstance> SheetInstances { get; set; } = null!;
     public DbSet<SheetValue> SheetValues { get; set; } = null!;
     public DbSet<SheetNote> SheetNotes { get; set; } = null!;
+    public DbSet<GamePlaybook> GamePlaybooks { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -119,6 +120,28 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
                 .HasForeignKey(i => i.TemplateId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
+
+        builder.Entity<GamePlaybook>(entity =>
+        {
+            entity.HasOne(p => p.Game)
+                .WithMany()
+                .HasForeignKey(p => p.GameId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(p => p.Template)
+                .WithMany()
+                .HasForeignKey(p => p.TemplateId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(p => new { p.GameId, p.TemplateId }).IsUnique();
+        });
+
+        // One character per player per game. Filtered so crew sheets (OwnerId null,
+        // OwnerType 'crew') are excluded.
+        builder.Entity<SheetInstance>()
+            .HasIndex(i => new { i.GameId, i.OwnerId })
+            .IsUnique()
+            .HasFilter("\"OwnerType\" = 'character'");
 
         builder.Entity<SheetValue>(entity =>
         {

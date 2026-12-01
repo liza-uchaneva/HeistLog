@@ -1,4 +1,5 @@
 // frontend/src/pages/SheetPage.tsx
+// Rendered inside GamePage (section="sheet") so it shares the game's top bar and nav.
 import { useMemo } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -36,28 +37,37 @@ export function SheetPage() {
       : instance.ownerId === user?.id
     : false
 
+  // Back goes to the list this sheet belongs to.
+  const backTo = instance?.ownerType === 'crew' ? `/game/${id}/crew` : `/game/${id}/characters`
+  const backLabel = instance?.ownerType === 'crew' ? 'Back to crew' : 'Back to characters'
+
   return (
-    <div className="min-h-screen bg-hl-bg">
-      <div className="bg-hl-inset border-b border-hl-border px-4 py-2.5 flex items-center gap-3 text-[11px]">
-        <Link to={`/game/${id}`} className="text-hl-muted hover:text-hl-text-2 transition-colors cursor-pointer">← Game</Link>
-        {instance && <span className="text-hl-text text-[12px] font-semibold">{instance.templateName}</span>}
+    <div className="flex flex-col gap-3 rounded border border-hl-border bg-hl-surface p-4">
+      <div className="flex items-center gap-3">
+        <Link
+          to={backTo}
+          title={backLabel}
+          aria-label={backLabel}
+          className="text-[18px] leading-none text-hl-icon hover:text-hl-text-2 transition-colors cursor-pointer"
+        >
+          ←
+        </Link>
+        <span className="text-[12px] font-semibold text-hl-text">{instance?.templateName}</span>
       </div>
 
-      <div className="p-3 max-w-2xl mx-auto">
-        {isLoading && <div className="text-hl-muted text-xs p-4">Loading…</div>}
-        {isError && <div className="text-hl-muted text-xs p-4">Sheet not found.</div>}
-        {instance && schema && (
-          <SheetProvider
-            gameId={id!}
-            instanceId={sheetId!}
-            schema={schema}
-            initialValues={instance.values}
-            canEdit={canEdit}
-          >
-            <SheetRenderer />
-          </SheetProvider>
-        )}
-      </div>
+      {isLoading && <div className="text-hl-muted text-xs">Loading…</div>}
+      {isError && <div className="text-hl-muted text-xs">Sheet not found.</div>}
+      {instance && schema && (
+        <SheetProvider
+          gameId={id!}
+          instanceId={sheetId!}
+          schema={schema}
+          initialValues={instance.values}
+          canEdit={canEdit}
+        >
+          <SheetRenderer />
+        </SheetProvider>
+      )}
     </div>
   )
 }

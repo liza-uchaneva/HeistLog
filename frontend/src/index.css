@@ -47,6 +47,10 @@
   /* ── Muted steel blue (temporary clocks) ─────────────────── */
   --hl-blue:         oklch(68% 0.081 245);  /* #6e9ec8  foggy steel blue      */
 
+  /* ── Sheet field accents (clock / triangle-toggle colors) ─── */
+  --hl-green:        oklch(70% 0.095 141);  /* #7fb07a  faded moss green      */
+  --hl-purple:       oklch(64% 0.090 293);  /* #9a86c8  dusty violet          */
+
   /* ── Observer badge (desaturated violet) ─────────────────── */
   --hl-observer-bg:     oklch(23% 0.030 278);  /* #1a1a2e */
   --hl-observer-text:   oklch(64% 0.045 278);  /* #8888c0 */

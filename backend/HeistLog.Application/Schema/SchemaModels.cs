@@ -54,6 +54,9 @@ public sealed class SchemaField
     public List<XpPrompt>? Prompts { get; set; }
     public List<SchemaField>? ItemFields { get; set; }      // repeatable
     public List<Dictionary<string, object>>? Items { get; set; }  // repeatable defaults
+    public List<TableRow>? TableRows { get; set; }          // text-table (YAML key: table_rows)
+    public int? Segments { get; set; }                      // clock: 2–12
+    public string? Color { get; set; }                      // clock, triangle-toggle (null = gold)
 }
 
 public sealed class SchemaOption
@@ -84,3 +87,22 @@ public sealed class GridCell
 public sealed class XpTrack { public int Max { get; set; } }
 
 public sealed class XpPrompt { public string Text { get; set; } = ""; public string? BlankId { get; set; } }
+
+/// <summary>A text-table row: its own label/note/description and its own set of text cells.</summary>
+public sealed class TableRow
+{
+    public string Id { get; set; } = "";
+    public string? Label { get; set; }        // shown left of the cells
+    public string? Note { get; set; }         // shown right of the cells
+    public string? Description { get; set; }  // small line under the row
+    public List<TableCell> Cells { get; set; } = [];
+}
+
+public sealed class TableCell
+{
+    public string Id { get; set; } = "";
+    public string? Label { get; set; }        // caption above the cell
+    public string? Placeholder { get; set; }
+    public double? Width { get; set; }        // relative proportion, default 1
+    public object? Default { get; set; }      // seeded text
+}

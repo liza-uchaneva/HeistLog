@@ -165,6 +165,41 @@ public class SheetsControllerTests(TestWebApplicationFactory factory)
     }
 
     [Fact]
+    public async Task CreateSheet_SeedsClockAndTextTableDefaults()
+    {
+        var (gm, _, gameId) = await SetupGameAsync("sheet-seed2-gm@test.com", "sheet-seed2-p@test.com");
+        const string yaml = """
+            meta: { game: HeistLog, sheet_type: reference, version: "1.0" }
+            sections:
+              - id: s
+                fields:
+                  - { id: healing, type: clock, segments: 4, default: 2 }
+                  - id: notes_table
+                    type: text-table
+                    table_rows:
+                      - id: r1
+                        cells:
+                          - { id: a, default: "Preset" }
+                          - { id: b }
+            """;
+        var tid = (await (await gm.PostAsJsonAsync("/api/templates", new { yaml }))
+            .Content.ReadFromJsonAsync<TemplateDto>())!.Id;
+
+        var inst = await (await gm.PostAsJsonAsync($"/api/games/{gameId}/sheets",
+            new { templateId = tid, ownerType = "crew", ownerId = (string?)null }))
+            .Content.ReadFromJsonAsync<SheetInstanceDto>();
+
+        var got = await (await gm.GetAsync($"/api/games/{gameId}/sheets/{inst!.Id}"))
+            .Content.ReadFromJsonAsync<SheetInstanceDto>();
+
+        var healing = got!.Values.Single(v => v.FieldPath == "healing").Value;
+        healing.ValueKind.Should().Be(System.Text.Json.JsonValueKind.Number);
+        healing.GetInt32().Should().Be(2);
+        got.Values.Should().Contain(v => v.FieldPath == "notes_table.r1.a" && v.Value.GetString() == "Preset");
+        got.Values.Should().NotContain(v => v.FieldPath == "notes_table.r1.b");
+    }
+
+    [Fact]
     public async Task DeleteTemplate_InUse_Returns409()
     {
         var (gm, _, gameId) = await SetupGameAsync("sheet-tu-gm@test.com", "sheet-tu-p@test.com");

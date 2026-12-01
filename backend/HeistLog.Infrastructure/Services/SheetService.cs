@@ -1,3 +1,4 @@
+using HeistLog.Infrastructure.Schema;
 using System.Text.Json;
 using HeistLog.Application.DTOs;
 using HeistLog.Application.Interfaces;
@@ -48,6 +49,13 @@ public class SheetService(AppDbContext db, ISchemaParser parser, IFieldPathResol
         IReadOnlyList<SheetValueDto>? initialValues = null, bool? playersCanEdit = null)
     {
         await EnsureGmAsync(gameId, userId);
+        return await CreateInstanceCoreAsync(gameId, userId, templateId, ownerType, ownerId, initialValues, playersCanEdit);
+    }
+
+    private async Task<SheetInstanceDto> CreateInstanceCoreAsync(
+        Guid gameId, string userId, Guid templateId, string ownerType, string? ownerId,
+        IReadOnlyList<SheetValueDto>? initialValues, bool? playersCanEdit)
+    {
         var t = await db.SheetTemplates.FirstOrDefaultAsync(x => x.Id == templateId && !x.IsDeleted)
             ?? throw new KeyNotFoundException();
 
@@ -63,12 +71,12 @@ public class SheetService(AppDbContext db, ISchemaParser parser, IFieldPathResol
             CreatedAt = DateTimeOffset.UtcNow,
         };
 
-        // Seed values: template `items` defaults first, then caller-provided initialValues override.
+        // Seed values: template defaults (repeatable `items`, text-table cell and clock `default`s) first, then caller-provided initialValues override.
         var schema = parser.FromJson(t.SchemaJson);
         var seeded = new Dictionary<string, JsonElement>();
 
         foreach (var section in schema.Sections)
-            foreach (var (path, value) in CollectRepeatableItemDefaults(section.Fields))
+            foreach (var (path, value) in CollectTemplateDefaults(section.Fields))
             {
                 // Template defaults are best-effort: skip any that don't match the field's type/bounds.
                 if (resolver.Validate(schema, path, value) == null)
@@ -107,9 +115,32 @@ public class SheetService(AppDbContext db, ISchemaParser parser, IFieldPathResol
         return ToDto(inst, t.Name, valueDtos, []);
     }
 
+    public async Task<SheetInstanceDto> CreateCharacterAsync(Guid gameId, string userId, Guid templateId)
+    {
+        await EnsureParticipantAsync(gameId, userId);
+
+        // The GM runs the game and doesn't play a character.
+        var isGm = await db.GameParticipants
+            .AnyAsync(p => p.GameId == gameId && p.UserId == userId && p.Role == GameRole.GM);
+        if (isGm) throw new UnauthorizedAccessException();
+
+        var inPlaybookSet = await db.GamePlaybooks
+            .AnyAsync(p => p.GameId == gameId && p.TemplateId == templateId);
+        if (!inPlaybookSet)
+            throw new ArgumentException("That playbook is not available in this game.");
+
+        var alreadyHasCharacter = await db.SheetInstances
+            .AnyAsync(i => i.GameId == gameId && i.OwnerType == "character" && i.OwnerId == userId);
+        if (alreadyHasCharacter)
+            throw new ArgumentException("You already have a character in this game.");
+
+        return await CreateInstanceCoreAsync(
+            gameId, userId, templateId, "character", userId, initialValues: null, playersCanEdit: null);
+    }
+
     // Walk the schema and yield (fieldPath, value) for every repeatable `items` default.
     // Sections are transparent to field paths; only a repeatable's index adds a path segment.
-    private static IEnumerable<(string Path, JsonElement Value)> CollectRepeatableItemDefaults(
+    private static IEnumerable<(string Path, JsonElement Value)> CollectTemplateDefaults(
         IEnumerable<SchemaField> fields, string prefix = "")
     {
         foreach (var f in fields)
@@ -117,7 +148,7 @@ public class SheetService(AppDbContext db, ISchemaParser parser, IFieldPathResol
             switch (f.Type)
             {
                 case "section" when f.Fields is not null:
-                    foreach (var d in CollectRepeatableItemDefaults(f.Fields, prefix))
+                    foreach (var d in CollectTemplateDefaults(f.Fields, prefix))
                         yield return d;
                     break;
 
@@ -126,9 +157,24 @@ public class SheetService(AppDbContext db, ISchemaParser parser, IFieldPathResol
                         foreach (var kv in f.Items[i])
                             yield return ($"{prefix}{f.Id}[{i}].{kv.Key}", ToElement(kv.Value));
                     break;
+
+                case "text-table" when f.TableRows is not null:
+                    foreach (var row in f.TableRows)
+                        foreach (var cell in row.Cells)
+                            if (cell.Default is not null && TextOf(cell.Default) is { Length: > 0 } text)
+                                yield return ($"{prefix}{f.Id}.{row.Id}.{cell.Id}", JsonSerializer.SerializeToElement(text));
+                    break;
+
+                // YAML scalars arrive as strings; store the clock fill as a JSON number.
+                case "clock" when SchemaValues.TryGetInt(f.Default, out var fill) && fill > 0:
+                    yield return ($"{prefix}{f.Id}", JsonSerializer.SerializeToElement(fill));
+                    break;
             }
         }
     }
+
+    private static string? TextOf(object value) =>
+        value is JsonElement je ? (je.ValueKind == JsonValueKind.String ? je.GetString() : je.GetRawText()) : value.ToString();
 
     private static JsonElement ToElement(object? value) =>
         value is JsonElement je ? je : JsonSerializer.SerializeToElement(value);
@@ -153,12 +199,24 @@ public class SheetService(AppDbContext db, ISchemaParser parser, IFieldPathResol
         return ToDto(inst, inst.Template.Name, values, notes);
     }
 
-    public async Task DeleteInstanceAsync(Guid gameId, Guid instanceId, string userId)
+    public async Task<string> GetOwnerTypeAsync(Guid gameId, Guid instanceId) =>
+        await db.SheetInstances
+            .Where(i => i.GameId == gameId && i.Id == instanceId)
+            .Select(i => i.OwnerType)
+            .FirstOrDefaultAsync() ?? throw new KeyNotFoundException();
+
+    public async Task<string> DeleteInstanceAsync(Guid gameId, Guid instanceId, string userId)
     {
-        await EnsureGmAsync(gameId, userId);
         var inst = await GetInstanceEntityAsync(gameId, instanceId, withValues: false);
+        var isGm = await db.GameParticipants
+            .AnyAsync(p => p.GameId == gameId && p.UserId == userId && p.Role == GameRole.GM);
+        var isOwner = inst.OwnerType == "character" && inst.OwnerId == userId;
+        if (!isGm && !isOwner) throw new UnauthorizedAccessException();
+
+        var ownerType = inst.OwnerType;
         db.SheetInstances.Remove(inst);   // cascade removes values
         await db.SaveChangesAsync();
+        return ownerType;
     }
 
     public async Task<bool> SetPlayersCanEditAsync(Guid gameId, Guid instanceId, string userId, bool value)
@@ -170,7 +228,7 @@ public class SheetService(AppDbContext db, ISchemaParser parser, IFieldPathResol
         return value;
     }
 
-    public async Task<(Guid, string, JsonElement?)> PatchFieldAsync(
+    public async Task<(Guid, string, string, JsonElement?)> PatchFieldAsync(
         Guid gameId, Guid instanceId, string userId, string fieldPath, JsonElement? value)
     {
         await EnsureParticipantAsync(gameId, userId);
@@ -197,7 +255,7 @@ public class SheetService(AppDbContext db, ISchemaParser parser, IFieldPathResol
                 db.SheetValues.Remove(existing);
                 await db.SaveChangesAsync();
             }
-            return (instanceId, fieldPath, null);
+            return (instanceId, inst.OwnerType, fieldPath, null);
         }
 
         var json = value.Value.GetRawText();
@@ -220,7 +278,7 @@ public class SheetService(AppDbContext db, ISchemaParser parser, IFieldPathResol
             existing.UpdatedByUserId = userId;
         }
         await db.SaveChangesAsync();
-        return (instanceId, fieldPath, value);
+        return (instanceId, inst.OwnerType, fieldPath, value);
     }
 
     private static SheetValueDto ToValueDto(SheetValue v) =>

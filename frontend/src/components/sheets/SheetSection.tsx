@@ -13,10 +13,13 @@ import { GridField } from './fields/GridField'
 import { XpSectionField } from './fields/XpSectionField'
 import { RepeatableField } from './fields/RepeatableField'
 import { LabelField } from './fields/LabelField'
+import { TextTableField } from './fields/TextTableField'
+import { ClockField } from './fields/ClockField'
+import { TriangleToggleField } from './fields/TriangleToggleField'
 
 // Field types that need the full row width (their own internal layout is wide),
 // so they span both columns even inside a two-column stat block.
-const WIDE_TYPES = new Set(['grid', 'option-list', 'repeatable', 'xp-section', 'notes', 'section'])
+const WIDE_TYPES = new Set(['grid', 'option-list', 'repeatable', 'xp-section', 'notes', 'section', 'text-table'])
 
 /**
  * Renders a section's fields. A section that holds stat tracks (`track` or
@@ -70,6 +73,9 @@ export function FieldView({ field, path }: { field: SchemaField; path: string })
     case 'grid': return <GridField field={field} path={path} />
     case 'xp-section': return <XpSectionField field={field} path={path} />
     case 'repeatable': return <RepeatableField field={field} path={path} />
+    case 'text-table': return <TextTableField field={field} path={path} />
+    case 'clock': return <ClockField field={field} path={path} />
+    case 'triangle-toggle': return <TriangleToggleField field={field} path={path} />
     case 'label': return <LabelField text={field.label ?? String(field.default ?? '')} />
     default: return <div className="text-hl-red text-[11px]">Unknown field type: {field.type}</div>
   }

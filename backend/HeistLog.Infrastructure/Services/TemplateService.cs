@@ -41,7 +41,8 @@ public class TemplateService(AppDbContext db, ISchemaParser parser) : ITemplateS
             .Select(t => new
             {
                 t.Id, t.Name, t.Game, t.SheetType, t.CreatedAt,
-                InUse = db.SheetInstances.Any(i => i.TemplateId == t.Id),
+                InUse = db.SheetInstances.Any(i => i.TemplateId == t.Id)
+                     || db.GamePlaybooks.Any(p => p.TemplateId == t.Id),
             })
             .ToListAsync();
 
@@ -56,7 +57,8 @@ public class TemplateService(AppDbContext db, ISchemaParser parser) : ITemplateS
             .FirstOrDefaultAsync(x => x.Id == templateId && x.OwnerId == ownerId && !x.IsDeleted)
             ?? throw new KeyNotFoundException();
 
-        var inUse = await db.SheetInstances.AnyAsync(i => i.TemplateId == templateId);
+        var inUse = await db.SheetInstances.AnyAsync(i => i.TemplateId == templateId)
+                    || await db.GamePlaybooks.AnyAsync(p => p.TemplateId == templateId);
         if (inUse) throw new InvalidOperationException("Template is in use and cannot be deleted.");
 
         t.IsDeleted = true;

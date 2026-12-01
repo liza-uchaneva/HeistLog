@@ -64,7 +64,6 @@ export function GameSettingsModal({
   const [working, setWorking] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [inviteToken, setInviteToken] = useState<string | null>(null)
-  const [observerToken, setObserverToken] = useState<string | null>(null)
   const [toolsWorking, setToolsWorking] = useState(false)
 
   useEffect(() => {
@@ -126,17 +125,6 @@ export function GameSettingsModal({
     try {
       const invite = await api.generateInvite(game.id)
       setInviteToken(invite.token)
-    } finally {
-      setToolsWorking(false)
-    }
-  }
-
-  async function handleGenerateObserverLink() {
-    if (toolsWorking) return
-    setToolsWorking(true)
-    try {
-      const link = await api.generateObserverLink(game.id)
-      setObserverToken(link.token)
     } finally {
       setToolsWorking(false)
     }
@@ -218,19 +206,9 @@ export function GameSettingsModal({
                   >
                     ⊕ Invite Player
                   </button>
-                  <button
-                    onClick={handleGenerateObserverLink}
-                    disabled={toolsWorking}
-                    className="bg-hl-inset border border-hl-border text-hl-subtle text-[10px] px-2.5 py-1 rounded disabled:opacity-50 hover:border-hl-border-mid transition-colors cursor-pointer"
-                  >
-                    ◎ Observer Link
-                  </button>
                 </div>
                 {inviteToken && (
                   <CopyableToken label="Invite link" url={`${window.location.origin}/join/${inviteToken}`} />
-                )}
-                {observerToken && (
-                  <CopyableToken label="Observer link (replaces previous)" url={`${window.location.origin}/observe/${game.id}?token=${observerToken}`} />
                 )}
               </div>
 

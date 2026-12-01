@@ -28,6 +28,7 @@ public static class ServiceExtensions
         services.AddScoped<ITemplateService, TemplateService>();
         services.AddScoped<IBundledTemplateProvider, BundledTemplateProvider>();
         services.AddScoped<ISheetService, SheetService>();
+        services.AddScoped<IPlaybookService, PlaybookService>();
         return services;
     }
 }

@@ -316,4 +316,40 @@ public class PeopleControllerTests(TestWebApplicationFactory factory)
         playerPeople![0].LinkedClocks.Should().HaveCount(1);
         playerPeople[0].LinkedClocks[0].Name.Should().Be("VisiClock");
     }
+
+    private static MultipartFormDataContent JpegOfSize(int bytes)
+    {
+        var data = new byte[bytes];
+        data[0] = 0xFF; data[1] = 0xD8; data[2] = 0xFF;
+        var file = new ByteArrayContent(data);
+        file.Headers.ContentType = MediaTypeHeaderValue.Parse("image/jpeg");
+        var form = new MultipartFormDataContent();
+        form.Add(file, "image", "photo.jpg");
+        return form;
+    }
+
+    [Fact]
+    public async Task UploadImage_Over5MB_400()
+    {
+        var (gm, _, gameId) = await SetupGameAsync("ppl-big-gm@test.com", "ppl-big-p@test.com");
+        var created = await (await gm.PostAsJsonAsync($"/api/games/{gameId}/people", ValidPersonBody("Huge")))
+            .Content.ReadFromJsonAsync<PersonDto>();
+
+        var resp = await gm.PostAsync($"/api/games/{gameId}/people/{created!.Id}/image", JpegOfSize(5 * 1024 * 1024 + 1));
+
+        resp.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await resp.Content.ReadAsStringAsync()).Should().Contain("5 MB");
+    }
+
+    [Fact]
+    public async Task UploadImage_Exactly5MB_200()
+    {
+        var (gm, _, gameId) = await SetupGameAsync("ppl-max-gm@test.com", "ppl-max-p@test.com");
+        var created = await (await gm.PostAsJsonAsync($"/api/games/{gameId}/people", ValidPersonBody("Max")))
+            .Content.ReadFromJsonAsync<PersonDto>();
+
+        var resp = await gm.PostAsync($"/api/games/{gameId}/people/{created!.Id}/image", JpegOfSize(5 * 1024 * 1024));
+
+        resp.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
 }

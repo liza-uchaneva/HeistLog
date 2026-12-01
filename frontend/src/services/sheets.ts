@@ -42,11 +42,16 @@ export interface SchemaField {
   prompts?: XpPrompt[]
   itemFields?: SchemaField[]      // repeatable
   items?: Record<string, unknown>[]
+  tableRows?: TableRow[]          // text-table
+  segments?: number               // clock
+  color?: string                  // clock, triangle-toggle (default gold)
 }
 export interface SchemaOption { id: string; label: string; description?: string; count?: number }
 export interface DualSide { id: string; label: string; max?: number; color: string }
 export interface GridCell { row: number; col: number; label?: string; description?: string; fixed?: boolean }
 export interface XpPrompt { text: string; blankId?: string }
+export interface TableRow { id: string; label?: string; note?: string; description?: string; cells: TableCell[] }
+export interface TableCell { id: string; label?: string; placeholder?: string; width?: number; default?: unknown }
 
 // ---- DTO types ----
 
@@ -83,6 +88,13 @@ export interface SheetInstanceSummaryDto {
   ownerType: string
   ownerId: string | null
   playersCanEdit: boolean
+}
+
+export interface PlaybookDto {
+  id: string
+  templateId: string
+  name: string
+  sortOrder: number
 }
 
 // ---- API ----
@@ -171,5 +183,23 @@ export const sheetsApi = {
     fetchJson<{ fieldPath: string; value: unknown }>(`/api/games/${gameId}/sheets/${id}/fields`, {
       method: 'PATCH',
       body: JSON.stringify({ fieldPath, value }),
+    }),
+
+  listPlaybooks: (gameId: string) =>
+    fetchJson<PlaybookDto[]>(`/api/games/${gameId}/playbooks`),
+
+  addPlaybook: (gameId: string, templateId: string) =>
+    fetchJson<PlaybookDto>(`/api/games/${gameId}/playbooks`, {
+      method: 'POST',
+      body: JSON.stringify({ templateId }),
+    }),
+
+  removePlaybook: (gameId: string, playbookId: string) =>
+    fetchJson<void>(`/api/games/${gameId}/playbooks/${playbookId}`, { method: 'DELETE' }),
+
+  createCharacter: (gameId: string, templateId: string) =>
+    fetchJson<SheetInstanceDto>(`/api/games/${gameId}/characters`, {
+      method: 'POST',
+      body: JSON.stringify({ templateId }),
     }),
 }

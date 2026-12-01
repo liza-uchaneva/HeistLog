@@ -8,6 +8,7 @@ public static class SchemaValidator
     [
         "section", "text", "number", "checkbox", "checkbox-group", "radio", "badge-set",
         "track", "dual-track", "notes", "option-list", "grid", "xp-section", "repeatable",
+        "text-table", "clock", "triangle-toggle",
         "label",  // static, non-editable text (e.g. a printed contact name); content from `items`
     ];
 
@@ -115,6 +116,8 @@ public static class SchemaValidator
 
             case "repeatable":
                 if (f.ItemFields is null || f.ItemFields.Count == 0) throw Err(f, "repeatable requires 'item_fields'.");
+                if (f.ItemFields.Any(x => x.Type == "text-table"))
+                    throw Err(f, "text-table cannot be used inside a repeatable.");
                 ValidateFields(f.ItemFields, depth + 1);
                 var itemIds = new HashSet<string>(f.ItemFields.Select(x => x.Id));
                 foreach (var item in f.Items ?? [])
@@ -126,7 +129,51 @@ public static class SchemaValidator
             case "section":
                 ValidateFields(f.Fields ?? [], depth + 1);
                 break;
+
+            case "clock":
+            {
+                if (f.Segments is null) throw Err(f, "clock requires 'segments'.");
+                if (f.Segments is < 2 or > 12) throw Err(f, "clock 'segments' must be between 2 and 12.");
+                CheckColor(f);
+                if (f.Default is not null)
+                {
+                    if (!SchemaValues.TryGetInt(f.Default, out var d) || d < 0 || d > f.Segments)
+                        throw Err(f, $"clock 'default' must be a whole number from 0 to {f.Segments}.");
+                }
+                break;
+            }
+
+            case "triangle-toggle":
+                CheckColor(f);
+                break;
+
+            case "text-table":
+            {
+                if (f.TableRows is null || f.TableRows.Count == 0) throw Err(f, "text-table requires non-empty 'table_rows'.");
+                var rowIds = new HashSet<string>();
+                foreach (var row in f.TableRows)
+                {
+                    // YAML `- ` / `cells:` with no value deserialize to null, overriding the initializers.
+                    if (row is null || string.IsNullOrWhiteSpace(row.Id)) throw Err(f, "every table_rows entry needs an id.");
+                    if (!rowIds.Add(row.Id)) throw Err(f, $"Duplicate row id '{row.Id}'.");
+                    if (row.Cells is null || row.Cells.Count == 0) throw Err(f, $"row '{row.Id}' needs at least one cell.");
+                    var cellIds = new HashSet<string>();
+                    foreach (var cell in row.Cells)
+                    {
+                        if (cell is null || string.IsNullOrWhiteSpace(cell.Id)) throw Err(f, $"every cell in row '{row.Id}' needs an id.");
+                        if (!cellIds.Add(cell.Id)) throw Err(f, $"Duplicate cell id '{cell.Id}' in row '{row.Id}'.");
+                        if (cell.Width is <= 0) throw Err(f, $"cell '{row.Id}.{cell.Id}' width must be greater than 0.");
+                    }
+                }
+                break;
+            }
         }
+    }
+
+    private static void CheckColor(SchemaField f)
+    {
+        if (f.Color is not null && !AllowedColors.Contains(f.Color))
+            throw Err(f, $"color must be one of {string.Join(", ", AllowedColors)}.");
     }
 
     private static SchemaValidationException Err(SchemaField f, string msg) =>

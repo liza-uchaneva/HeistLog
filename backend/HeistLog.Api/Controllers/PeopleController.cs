@@ -121,13 +121,12 @@ public class PeopleController(IEntityService entityService, IHubContext<GameHub>
     }
 
     [HttpPost("{id:guid}/image")]
+    [RequestSizeLimit(ImageUploadRules.RequestLimitBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = ImageUploadRules.RequestLimitBytes)]
     public async Task<IActionResult> UploadImage(Guid gameId, Guid id, IFormFile image)
     {
-        if (image == null || image.Length == 0)
-            return BadRequest("Image file is required.");
-        var ext = Path.GetExtension(image.FileName).ToLowerInvariant();
-        if (ext is not (".jpg" or ".jpeg" or ".png" or ".gif" or ".webp"))
-            return BadRequest("Unsupported image format.");
+        if (ImageUploadRules.Validate(image, out var ext) is { } error)
+            return BadRequest(error);
         try
         {
             using var stream = image.OpenReadStream();
