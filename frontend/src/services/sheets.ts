@@ -43,6 +43,8 @@ export interface SchemaField {
   itemFields?: SchemaField[]      // repeatable
   items?: Record<string, unknown>[]
   tableRows?: TableRow[]          // text-table
+  segments?: number               // clock
+  color?: string                  // clock, triangle-toggle (default gold)
 }
 export interface SchemaOption { id: string; label: string; description?: string; count?: number }
 export interface DualSide { id: string; label: string; max?: number; color: string }
