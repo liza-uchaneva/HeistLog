@@ -42,11 +42,14 @@ export interface SchemaField {
   prompts?: XpPrompt[]
   itemFields?: SchemaField[]      // repeatable
   items?: Record<string, unknown>[]
+  tableRows?: TableRow[]          // text-table
 }
 export interface SchemaOption { id: string; label: string; description?: string; count?: number }
 export interface DualSide { id: string; label: string; max?: number; color: string }
 export interface GridCell { row: number; col: number; label?: string; description?: string; fixed?: boolean }
 export interface XpPrompt { text: string; blankId?: string }
+export interface TableRow { id: string; label?: string; note?: string; description?: string; cells: TableCell[] }
+export interface TableCell { id: string; label?: string; placeholder?: string; width?: number; default?: unknown }
 
 // ---- DTO types ----
 
