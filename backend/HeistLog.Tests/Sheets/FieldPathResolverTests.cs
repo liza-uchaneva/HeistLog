@@ -109,4 +109,48 @@ public class FieldPathResolverTests
 
     [Fact] public void TextTable_TooDeep_Rejected() =>
         _resolver.Validate(Harm, "harm.lesser.a.x", J("\"x\"")).Should().NotBeNull();
+
+    // ---- clock / triangle-toggle ----
+
+    private SheetSchema CT => _parser.Parse("""
+        meta: { game: g, sheet_type: character, version: "1" }
+        sections:
+          - id: s
+            fields:
+              - { id: healing, type: clock, segments: 4 }
+              - { id: standing, type: triangle-toggle }
+        """);
+
+    [Fact] public void Clock_InRange_Ok()
+    {
+        _resolver.Validate(CT, "healing", J("4")).Should().BeNull();
+        _resolver.Validate(CT, "healing", J("0")).Should().BeNull();
+    }
+
+    [Fact] public void Clock_OutOfRange_Rejected()
+    {
+        _resolver.Validate(CT, "healing", J("5")).Should().NotBeNull();
+        _resolver.Validate(CT, "healing", J("-1")).Should().NotBeNull();
+    }
+
+    [Fact] public void Clock_NonInt_Rejected() =>
+        _resolver.Validate(CT, "healing", J("\"2\"")).Should().NotBeNull();
+
+    [Fact] public void Clock_ExtraSegment_Rejected() =>
+        _resolver.Validate(CT, "healing.x", J("1")).Should().NotBeNull();
+
+    [Fact] public void Triangle_UpDown_Bool_Ok()
+    {
+        _resolver.Validate(CT, "standing.up", J("true")).Should().BeNull();
+        _resolver.Validate(CT, "standing.down", J("true")).Should().BeNull();
+    }
+
+    [Fact] public void Triangle_MissingSegment_Rejected() =>
+        _resolver.Validate(CT, "standing", J("true")).Should().NotBeNull();
+
+    [Fact] public void Triangle_UnknownSegment_Rejected() =>
+        _resolver.Validate(CT, "standing.left", J("true")).Should().NotBeNull();
+
+    [Fact] public void Triangle_NonBool_Rejected() =>
+        _resolver.Validate(CT, "standing.up", J("1")).Should().NotBeNull();
 }

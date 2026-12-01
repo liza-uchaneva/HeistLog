@@ -8,7 +8,7 @@ public static class SchemaValidator
     [
         "section", "text", "number", "checkbox", "checkbox-group", "radio", "badge-set",
         "track", "dual-track", "notes", "option-list", "grid", "xp-section", "repeatable",
-        "text-table",
+        "text-table", "clock", "triangle-toggle",
         "label",  // static, non-editable text (e.g. a printed contact name); content from `items`
     ];
 
@@ -130,6 +130,23 @@ public static class SchemaValidator
                 ValidateFields(f.Fields ?? [], depth + 1);
                 break;
 
+            case "clock":
+            {
+                if (f.Segments is null) throw Err(f, "clock requires 'segments'.");
+                if (f.Segments is < 2 or > 12) throw Err(f, "clock 'segments' must be between 2 and 12.");
+                CheckColor(f);
+                if (f.Default is not null)
+                {
+                    if (!SchemaValues.TryGetInt(f.Default, out var d) || d < 0 || d > f.Segments)
+                        throw Err(f, $"clock 'default' must be a whole number from 0 to {f.Segments}.");
+                }
+                break;
+            }
+
+            case "triangle-toggle":
+                CheckColor(f);
+                break;
+
             case "text-table":
             {
                 if (f.TableRows is null || f.TableRows.Count == 0) throw Err(f, "text-table requires non-empty 'table_rows'.");
@@ -150,6 +167,12 @@ public static class SchemaValidator
                 break;
             }
         }
+    }
+
+    private static void CheckColor(SchemaField f)
+    {
+        if (f.Color is not null && !AllowedColors.Contains(f.Color))
+            throw Err(f, $"color must be one of {string.Join(", ", AllowedColors)}.");
     }
 
     private static SchemaValidationException Err(SchemaField f, string msg) =>

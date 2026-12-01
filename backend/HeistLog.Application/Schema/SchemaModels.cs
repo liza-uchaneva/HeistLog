@@ -55,6 +55,8 @@ public sealed class SchemaField
     public List<SchemaField>? ItemFields { get; set; }      // repeatable
     public List<Dictionary<string, object>>? Items { get; set; }  // repeatable defaults
     public List<TableRow>? TableRows { get; set; }          // text-table (YAML key: table_rows)
+    public int? Segments { get; set; }                      // clock: 2–12
+    public string? Color { get; set; }                      // clock, triangle-toggle (null = gold)
 }
 
 public sealed class SchemaOption

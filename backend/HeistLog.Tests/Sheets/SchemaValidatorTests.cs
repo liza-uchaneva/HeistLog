@@ -226,4 +226,47 @@ public class SchemaValidatorTests
             """);
         act.Should().Throw<SchemaValidationException>().WithMessage("*repeatable*");
     }
+
+    // ---- clock / triangle-toggle ----
+
+    private static string One(string field) => Head + "sections:\n  - id: s\n    fields:\n      - " + field + "\n";
+
+    [Fact] public void Accepts_Clock() =>
+        ((Action)(() => Parse(One("{ id: c, type: clock, segments: 4 }")))).Should().NotThrow();
+
+    [Fact] public void Accepts_ClockWithColorAndDefault() =>
+        ((Action)(() => Parse(One("{ id: c, type: clock, segments: 6, color: purple, default: 2 }")))).Should().NotThrow();
+
+    [Fact] public void Rejects_ClockWithoutSegments() =>
+        ((Action)(() => Parse(One("{ id: c, type: clock }"))))
+            .Should().Throw<SchemaValidationException>().WithMessage("*segments*");
+
+    [Fact] public void Rejects_ClockSegmentsTooFew() =>
+        ((Action)(() => Parse(One("{ id: c, type: clock, segments: 1 }"))))
+            .Should().Throw<SchemaValidationException>().WithMessage("*segments*");
+
+    [Fact] public void Rejects_ClockSegmentsTooMany() =>
+        ((Action)(() => Parse(One("{ id: c, type: clock, segments: 13 }"))))
+            .Should().Throw<SchemaValidationException>().WithMessage("*segments*");
+
+    [Fact] public void Rejects_ClockUnknownColor() =>
+        ((Action)(() => Parse(One("{ id: c, type: clock, segments: 4, color: pink }"))))
+            .Should().Throw<SchemaValidationException>().WithMessage("*color*");
+
+    [Fact] public void Rejects_ClockDefaultOutOfRange() =>
+        ((Action)(() => Parse(One("{ id: c, type: clock, segments: 4, default: 9 }"))))
+            .Should().Throw<SchemaValidationException>().WithMessage("*default*");
+
+    [Fact] public void Accepts_ClockDefaultWithinRange() =>
+        ((Action)(() => Parse(One("{ id: c, type: clock, segments: 4, default: 4 }")))).Should().NotThrow();
+
+    [Fact] public void Accepts_TriangleToggle()
+    {
+        ((Action)(() => Parse(One("{ id: t, label: Bluecoats, type: triangle-toggle }")))).Should().NotThrow();
+        ((Action)(() => Parse(One("{ id: t, type: triangle-toggle, color: green }")))).Should().NotThrow();
+    }
+
+    [Fact] public void Rejects_TriangleToggleUnknownColor() =>
+        ((Action)(() => Parse(One("{ id: t, type: triangle-toggle, color: pink }"))))
+            .Should().Throw<SchemaValidationException>().WithMessage("*color*");
 }

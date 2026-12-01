@@ -9,7 +9,7 @@ namespace HeistLog.Infrastructure.Schema;
 /// Sections are transparent (they don't appear in paths). Composite fields add
 /// a leaf segment: dual-track .{sideId}, grid .r{n}c{n}, badge-set .{badgeId},
 /// option-list .{optionId}, xp-section .track | .{blankId}, notes .{anyId},
-/// text-table .{rowId}.{cellId}, repeatable [i].{subId}…  A null value (delete) is accepted on any valid leaf.
+/// text-table .{rowId}.{cellId}, triangle-toggle .up|.down, repeatable [i].{subId}…  A null value (delete) is accepted on any valid leaf.
 /// </summary>
 public sealed class FieldPathResolver : IFieldPathResolver
 {
@@ -48,6 +48,15 @@ public sealed class FieldPathResolver : IFieldPathResolver
             case "checkbox-group": return isLast ? ExpectInt(value, 0, f.Count!.Value, f.Id) : TooDeep(f.Id);
             case "radio": return isLast ? ExpectEnum(value, f.Options!, f.Id) : TooDeep(f.Id);
             case "track": return isLast ? ExpectInt(value, 0, f.Max!.Value, f.Id) : TooDeep(f.Id);
+            case "clock": return isLast ? ExpectInt(value, 0, f.Segments!.Value, f.Id) : TooDeep(f.Id);
+
+            case "triangle-toggle":
+            {
+                if (i + 1 != segs.Count - 1) return $"triangle-toggle '{f.Id}' needs .up or .down.";
+                var side = segs[i + 1].Id;
+                if (side is not ("up" or "down")) return $"Unknown segment '{side}' on triangle-toggle '{f.Id}' (use .up or .down).";
+                return ExpectBool(value, side);
+            }
 
             case "dual-track":
             {
