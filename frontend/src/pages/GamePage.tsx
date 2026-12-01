@@ -12,6 +12,8 @@ import { GameNav } from '../components/game/GameNav'
 import { GameSection } from '../components/game/GameSection'
 import { CrewPage } from './CrewPage'
 import { CharactersPage } from './CharactersPage'
+import { SheetPage } from './SheetPage'
+import { sheetsApi } from '../services/sheets'
 
 function RoleBadge({ role }: { role: string }) {
   const isGm = role === 'GM'
@@ -28,8 +30,8 @@ function RoleBadge({ role }: { role: string }) {
   )
 }
 
-export function GamePage({ section = 'game' }: { section?: 'game' | 'crew' | 'characters' }) {
-  const { id } = useParams<{ id: string }>()
+export function GamePage({ section = 'game' }: { section?: 'game' | 'crew' | 'characters' | 'sheet' }) {
+  const { id, sheetId } = useParams<{ id: string; sheetId?: string }>()
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const [showSettings, setShowSettings] = useState(false)
@@ -46,6 +48,14 @@ export function GamePage({ section = 'game' }: { section?: 'game' | 'crew' | 'ch
 
   const isGm = game?.myRole === 'GM'
   const gmUserId = game?.participants.find(p => p.role === 'GM')?.userId ?? ''
+
+  // On a sheet page, highlight the nav item the sheet belongs to (same query/cache as SheetPage).
+  const { data: openSheet } = useQuery({
+    queryKey: ['sheet', id, sheetId],
+    queryFn: () => sheetsApi.getSheet(id!, sheetId!),
+    enabled: section === 'sheet' && !!id && !!sheetId,
+  })
+  const sheetSection = section === 'sheet' ? (openSheet?.ownerType === 'crew' ? 'crew' : 'characters') : undefined
 
   useSignalR(id!, {
     onClockAdded: (clock) => {
@@ -215,7 +225,7 @@ export function GamePage({ section = 'game' }: { section?: 'game' | 'crew' | 'ch
 
         {game && (
           <div className="flex flex-col gap-3 md:flex-row">
-            <GameNav gameId={id!} />
+            <GameNav gameId={id!} sheetSection={sheetSection} />
             <div className="min-w-0 flex-1 flex flex-col gap-2.5">
               {section === 'game' && (
                 <GameSection
@@ -228,6 +238,7 @@ export function GamePage({ section = 'game' }: { section?: 'game' | 'crew' | 'ch
               )}
               {section === 'crew' && <CrewPage />}
               {section === 'characters' && <CharactersPage />}
+              {section === 'sheet' && <SheetPage />}
             </div>
           </div>
         )}
