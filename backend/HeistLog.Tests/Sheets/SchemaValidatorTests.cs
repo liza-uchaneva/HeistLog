@@ -269,4 +269,12 @@ public class SchemaValidatorTests
     [Fact] public void Rejects_TriangleToggleUnknownColor() =>
         ((Action)(() => Parse(One("{ id: t, type: triangle-toggle, color: pink }"))))
             .Should().Throw<SchemaValidationException>().WithMessage("*color*");
+
+    [Fact] public void Rejects_TextTableNullCells_WithValidationError() =>
+        ((Action)(() => Parse(TT("        table_rows:\n          - id: r1\n            cells:\n"))))
+            .Should().Throw<SchemaValidationException>().WithMessage("*cell*");
+
+    [Fact] public void Rejects_TextTableNullRowEntry_WithValidationError() =>
+        ((Action)(() => Parse(TT("        table_rows:\n          -\n"))))
+            .Should().Throw<SchemaValidationException>().WithMessage("*id*");
 }

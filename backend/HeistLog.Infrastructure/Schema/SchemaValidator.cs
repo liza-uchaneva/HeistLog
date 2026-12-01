@@ -153,13 +153,14 @@ public static class SchemaValidator
                 var rowIds = new HashSet<string>();
                 foreach (var row in f.TableRows)
                 {
-                    if (string.IsNullOrWhiteSpace(row.Id)) throw Err(f, "every table_rows entry needs an id.");
+                    // YAML `- ` / `cells:` with no value deserialize to null, overriding the initializers.
+                    if (row is null || string.IsNullOrWhiteSpace(row.Id)) throw Err(f, "every table_rows entry needs an id.");
                     if (!rowIds.Add(row.Id)) throw Err(f, $"Duplicate row id '{row.Id}'.");
-                    if (row.Cells.Count == 0) throw Err(f, $"row '{row.Id}' needs at least one cell.");
+                    if (row.Cells is null || row.Cells.Count == 0) throw Err(f, $"row '{row.Id}' needs at least one cell.");
                     var cellIds = new HashSet<string>();
                     foreach (var cell in row.Cells)
                     {
-                        if (string.IsNullOrWhiteSpace(cell.Id)) throw Err(f, $"every cell in row '{row.Id}' needs an id.");
+                        if (cell is null || string.IsNullOrWhiteSpace(cell.Id)) throw Err(f, $"every cell in row '{row.Id}' needs an id.");
                         if (!cellIds.Add(cell.Id)) throw Err(f, $"Duplicate cell id '{cell.Id}' in row '{row.Id}'.");
                         if (cell.Width is <= 0) throw Err(f, $"cell '{row.Id}.{cell.Id}' width must be greater than 0.");
                     }
