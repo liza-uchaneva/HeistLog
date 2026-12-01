@@ -27,3 +27,6 @@ dist/
 .DS_Store
 Thumbs.db
 .superpowers/
+
+# User-uploaded person/place pictures (runtime data, not source)
+backend/HeistLog.Api/uploads/
