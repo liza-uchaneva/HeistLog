@@ -119,6 +119,11 @@ public class SheetService(AppDbContext db, ISchemaParser parser, IFieldPathResol
     {
         await EnsureParticipantAsync(gameId, userId);
 
+        // The GM runs the game and doesn't play a character.
+        var isGm = await db.GameParticipants
+            .AnyAsync(p => p.GameId == gameId && p.UserId == userId && p.Role == GameRole.GM);
+        if (isGm) throw new UnauthorizedAccessException();
+
         var inPlaybookSet = await db.GamePlaybooks
             .AnyAsync(p => p.GameId == gameId && p.TemplateId == templateId);
         if (!inPlaybookSet)

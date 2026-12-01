@@ -28,7 +28,7 @@ export function CharacterRoster({ gameId, participants, characters, currentUserI
 
   return (
     <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
-      {participants.map(p => {
+      {participants.filter(p => p.role !== 'GM').map(p => {
         const character = characters.find(c => c.ownerId === p.userId)
         const isMine = p.userId === currentUserId
         const canDelete = isMine || isGm

@@ -53,6 +53,17 @@ public class CharactersControllerTests(TestWebApplicationFactory factory)
     }
 
     [Fact]
+    public async Task CreateCharacter_ByGm_403()
+    {
+        var (gm, _, gameId) = await SetupAsync("ch-gm-gm@test.com", "ch-gm-p@test.com");
+        var templateId = await AddPlaybookAsync(gm, gameId);
+
+        var resp = await gm.PostAsJsonAsync($"/api/games/{gameId}/characters", new { templateId });
+
+        resp.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
     public async Task CreateCharacter_TemplateNotInPlaybookSet_400()
     {
         var (gm, player, gameId) = await SetupAsync("ch-nopb-gm@test.com", "ch-nopb-p@test.com");
