@@ -87,9 +87,21 @@ export function FactionMap({ gameId, isGm }: { gameId: string; isGm: boolean }) 
         for (const n of model.nodes) lastPositions.set(n.id, { x: n.x ?? 0, y: n.y ?? 0 })
         setTick(t => t + 1)
       })
+    // When the GM's layout settles, save every node that has no saved position yet, so players
+    // see the GM's arrangement instead of laying it out themselves. Saving refetches the graph,
+    // and then every node is placed, so this runs at most once per new node.
+    if (isGm) {
+      sim.on('end', () => {
+        const unplaced = model.nodes.filter(n => n.fx == null && n.x != null && n.y != null)
+        if (unplaced.length === 0) return
+        Promise.all(unplaced.map(n => factionsApi.setMapPosition(gameId, n.id, n.x!, n.y!)))
+          .catch(() => { /* not fatal: the layout is simply laid out again next time */ })
+          .finally(() => queryClient.invalidateQueries({ queryKey: factionKeys.graph(gameId) }))
+      })
+    }
     simRef.current = sim
     return () => { sim.stop() }
-  }, [model, lastPositions])
+  }, [model, lastPositions, isGm, gameId, queryClient])
 
   // ── viewport: pan + zoom ───────────────────────────────────────────────────
   const svgRef = useRef<SVGSVGElement>(null)
@@ -126,56 +138,110 @@ export function FactionMap({ gameId, isGm }: { gameId: string; isGm: boolean }) 
     return () => svg.removeEventListener('wheel', onWheel)
   }, [])
 
-  // ── pointer: pan the background, drag (GM) or click a node ────────────────
+  // ── pointer: pan the background, drag (GM) or click a node, pinch to zoom ───
+  // The node is kept by id and looked up in the current model, so a refetch mid-drag
+  // (which rebuilds the node objects) doesn't strand the drag.
+  const pointers = useRef(new Map<number, { x: number; y: number }>())
   const gesture = useRef<
     | { kind: 'pan'; startX: number; startY: number; tx: number; ty: number }
-    | { kind: 'node'; node: MapNode; startX: number; startY: number; moved: boolean }
+    | { kind: 'node'; nodeId: string; startX: number; startY: number; moved: boolean }
+    | { kind: 'pinch'; dist: number; k: number; tx: number; ty: number; cx: number; cy: number }
     | null
   >(null)
+
+  const findNode = (id: string) => model?.nodes.find(n => n.id === id)
 
   function toGraph(clientX: number, clientY: number) {
     const rect = svgRef.current!.getBoundingClientRect()
     return { x: (clientX - rect.left - v.tx) / v.k, y: (clientY - rect.top - v.ty) / v.k }
   }
 
+  // A second finger turns whatever was happening into a pinch.
+  function startPinchIfTwo() {
+    if (pointers.current.size !== 2) return false
+    const [p1, p2] = [...pointers.current.values()]
+    const rect = svgRef.current!.getBoundingClientRect()
+    gesture.current = {
+      kind: 'pinch',
+      dist: Math.hypot(p1.x - p2.x, p1.y - p2.y) || 1,
+      k: v.k, tx: v.tx, ty: v.ty,
+      cx: (p1.x + p2.x) / 2 - rect.left,
+      cy: (p1.y + p2.y) / 2 - rect.top,
+    }
+    simRef.current?.alphaTarget(0)
+    return true
+  }
+
   function onBackgroundDown(e: React.PointerEvent) {
     svgRef.current?.setPointerCapture(e.pointerId)
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (startPinchIfTwo()) return
     gesture.current = { kind: 'pan', startX: e.clientX, startY: e.clientY, tx: v.tx, ty: v.ty }
   }
 
   function onNodeDown(e: React.PointerEvent, node: MapNode) {
     e.stopPropagation()
+    if (e.button !== 0) return
     svgRef.current?.setPointerCapture(e.pointerId)
-    gesture.current = { kind: 'node', node, startX: e.clientX, startY: e.clientY, moved: false }
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (startPinchIfTwo()) return
+    gesture.current = { kind: 'node', nodeId: node.id, startX: e.clientX, startY: e.clientY, moved: false }
   }
 
   function onPointerMove(e: React.PointerEvent) {
+    if (pointers.current.has(e.pointerId)) pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
     const g = gesture.current
     if (!g) return
+    if (g.kind === 'pinch') {
+      if (pointers.current.size < 2) return
+      const [p1, p2] = [...pointers.current.values()]
+      const dist = Math.hypot(p1.x - p2.x, p1.y - p2.y) || 1
+      const k = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, g.k * (dist / g.dist)))
+      setView({ k, tx: g.cx - ((g.cx - g.tx) * k) / g.k, ty: g.cy - ((g.cy - g.ty) * k) / g.k })
+      return
+    }
     if (g.kind === 'pan') {
       setView({ k: v.k, tx: g.tx + e.clientX - g.startX, ty: g.ty + e.clientY - g.startY })
       return
     }
-    if (!isGm) return
+    // A press on a node: once it has moved, it's a drag, not a click — for everyone.
     if (!g.moved && Math.hypot(e.clientX - g.startX, e.clientY - g.startY) < DRAG_THRESHOLD) return
     g.moved = true
+    if (!isGm) return // players can't move nodes
+    const node = findNode(g.nodeId)
+    if (!node) return
     const p = toGraph(e.clientX, e.clientY)
-    g.node.fx = p.x
-    g.node.fy = p.y
+    node.fx = p.x
+    node.fy = p.y
     simRef.current?.alphaTarget(0.3).restart()
   }
 
-  async function onPointerUp() {
+  function endPointer(e: React.PointerEvent) {
+    pointers.current.delete(e.pointerId)
     const g = gesture.current
+    if (g?.kind === 'pinch') {
+      if (pointers.current.size === 0) gesture.current = null
+      return null
+    }
     gesture.current = null
+    simRef.current?.alphaTarget(0)
+    return g
+  }
+
+  async function onPointerUp(e: React.PointerEvent) {
+    const g = endPointer(e)
     if (!g || g.kind !== 'node') return
     if (!g.moved) {
-      navigate(g.node.isCrew ? `/game/${gameId}/crew` : `/game/${gameId}/factions/${g.node.id}`)
+      navigate(g.nodeId === 'crew' ? `/game/${gameId}/crew` : `/game/${gameId}/factions/${g.nodeId}`)
       return
     }
-    simRef.current?.alphaTarget(0)
+    if (!isGm) return
+    const node = findNode(g.nodeId)
+    if (!node || node.fx == null || node.fy == null) return
     try {
-      await factionsApi.setMapPosition(gameId, g.node.id, g.node.fx!, g.node.fy!)
+      await factionsApi.setMapPosition(gameId, node.id, node.fx, node.fy)
+    } catch {
+      // The save failed: the refetch below puts the node back where the server has it.
     } finally {
       queryClient.invalidateQueries({ queryKey: factionKeys.graph(gameId) })
     }
@@ -197,7 +263,7 @@ export function FactionMap({ gameId, isGm }: { gameId: string; isGm: boolean }) 
         onPointerDown={onBackgroundDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        onPointerCancel={() => { gesture.current = null }}
+        onPointerCancel={e => { endPointer(e) }}
       >
         <defs>
           {(['hl-arrow-neg', 'hl-arrow-pos'] as const).map(id => (
