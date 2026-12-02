@@ -20,5 +20,7 @@ public interface IFactionService
     Task<FactionChange> SetRelationshipAsync(Guid gameId, Guid fromId, Guid toId, string userId, int value);
     Task<FactionResult> AddMemberAsync(Guid gameId, Guid factionId, Guid personId, string userId);
     Task<FactionResult> RemoveMemberAsync(Guid gameId, Guid factionId, Guid personId, string userId);
+    Task<FactionTemplateDto?> GetTemplateAsync(Guid gameId, string userId);
+    Task SetTemplateAsync(Guid gameId, string userId, Guid templateId);
     Task<FactionNoteDeleteResult> DeleteNoteAsync(Guid gameId, Guid factionId, Guid noteId, string userId);
 }

@@ -15,6 +15,14 @@ public interface ISheetService
     Task<string> DeleteInstanceAsync(Guid gameId, Guid instanceId, string userId);
     Task<bool> SetPlayersCanEditAsync(Guid gameId, Guid instanceId, string userId, bool value);
 
+    // Faction sheets: one per faction, built from the game's faction template; only the GM edits them.
+    Task<Guid> CreateFactionSheetAsync(Guid gameId, string userId, Guid templateId, Guid factionId);
+    // Points every faction's sheet at the template (creating missing sheets) and drops values
+    // that no longer fit the new schema.
+    Task ApplyFactionTemplateAsync(Guid gameId, string userId, Guid templateId);
+    // True for the sheet of a hidden faction: its events go to the GM only.
+    Task<bool> IsGmOnlySheetAsync(Guid gameId, Guid instanceId);
+
     Task<EntityNoteDto> AddNoteAsync(Guid gameId, Guid instanceId, string userId, string content, string visibility);
     Task<EntityNoteDeleteResult> DeleteNoteAsync(Guid gameId, Guid instanceId, Guid noteId, string userId);
 

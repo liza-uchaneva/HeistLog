@@ -28,3 +28,6 @@ public record FactionNoteDeleteResult(EntityNoteDeleteResult Deleted, bool Notif
 
 // A faction badge on a person's card.
 public record FactionBadgeDto(Guid Id, string Name, string? ImageUrl);
+
+// The game's faction template.
+public record FactionTemplateDto(Guid TemplateId, string Name);

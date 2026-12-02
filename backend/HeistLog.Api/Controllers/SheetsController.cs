@@ -20,11 +20,16 @@ public record CreateCharacterRequest(Guid TemplateId);
 [Authorize]
 public class SheetsController(ISheetService sheets, IHubContext<GameHub> hub) : GameHubControllerBase
 {
-    // Sheet events go to the GM and the players. ownerType stays so scope can differ by owner later.
-    private Task BroadcastSheet(Guid gameId, string ownerType, string evt, object payload) =>
-        Task.WhenAll(
-            hub.Clients.Group(GmGroup(gameId)).SendAsync(evt, payload),
-            hub.Clients.Group(PlayersGroup(gameId)).SendAsync(evt, payload));
+    // Sheet events go to the GM and the players, except a hidden faction's sheet: GM only.
+    private async Task BroadcastSheet(Guid gameId, string ownerType, string evt, object payload, Guid? instanceId = null)
+    {
+        var gmOnly = ownerType == "faction" && instanceId is { } id && await sheets.IsGmOnlySheetAsync(gameId, id);
+        await (gmOnly
+            ? hub.Clients.Group(GmGroup(gameId)).SendAsync(evt, payload)
+            : Task.WhenAll(
+                hub.Clients.Group(GmGroup(gameId)).SendAsync(evt, payload),
+                hub.Clients.Group(PlayersGroup(gameId)).SendAsync(evt, payload)));
+    }
 
     [HttpPost("/api/games/{gameId:guid}/characters")]
     public async Task<IActionResult> CreateCharacter(Guid gameId, [FromBody] CreateCharacterRequest req)
@@ -93,9 +98,10 @@ public class SheetsController(ISheetService sheets, IHubContext<GameHub> hub) : 
         try
         {
             var value = await sheets.SetPlayersCanEditAsync(gameId, id, UserId, req.PlayersCanEdit);
-            await BroadcastSheet(gameId, await sheets.GetOwnerTypeAsync(gameId, id), "SheetSettingsUpdated", new { instanceId = id, playersCanEdit = value });
+            await BroadcastSheet(gameId, await sheets.GetOwnerTypeAsync(gameId, id), "SheetSettingsUpdated", new { instanceId = id, playersCanEdit = value }, id);
             return Ok(new { playersCanEdit = value });
         }
+        catch (ArgumentException ex) { return BadRequest(ex.Message); }
         catch (UnauthorizedAccessException) { return Forbid(); }
         catch (KeyNotFoundException) { return NotFound(); }
     }
@@ -108,9 +114,9 @@ public class SheetsController(ISheetService sheets, IHubContext<GameHub> hub) : 
         {
             var note = await sheets.AddNoteAsync(gameId, id, UserId, request.Content, request.Visibility);
             if (note.Visibility == "Public")
-                await BroadcastSheet(gameId, await sheets.GetOwnerTypeAsync(gameId, id), "SheetNoteAdded", new { instanceId = id, note });
+                await BroadcastSheet(gameId, await sheets.GetOwnerTypeAsync(gameId, id), "SheetNoteAdded", new { instanceId = id, note }, id);
             else // Personal — only the author sees it
-                await hub.Clients.User(note.AuthorId).SendAsync("SheetNoteAdded", new { instanceId = id, note });
+                await hub.Clients.User(note.AuthorId).SendAsync("SheetNoteAdded", new { instanceId = id, note }, id);
             return CreatedAtAction(nameof(AddNote), new { gameId, id }, note);
         }
         catch (ArgumentException ex) { return BadRequest(ex.Message); }
@@ -125,9 +131,9 @@ public class SheetsController(ISheetService sheets, IHubContext<GameHub> hub) : 
         {
             var result = await sheets.DeleteNoteAsync(gameId, id, noteId, UserId);
             if (result.Visibility == "Public")
-                await BroadcastSheet(gameId, await sheets.GetOwnerTypeAsync(gameId, id), "SheetNoteRemoved", new { instanceId = id, noteId });
+                await BroadcastSheet(gameId, await sheets.GetOwnerTypeAsync(gameId, id), "SheetNoteRemoved", new { instanceId = id, noteId }, id);
             else // Personal
-                await hub.Clients.User(result.AuthorId).SendAsync("SheetNoteRemoved", new { instanceId = id, noteId });
+                await hub.Clients.User(result.AuthorId).SendAsync("SheetNoteRemoved", new { instanceId = id, noteId }, id);
             return NoContent();
         }
         catch (UnauthorizedAccessException) { return Forbid(); }
@@ -143,7 +149,7 @@ public class SheetsController(ISheetService sheets, IHubContext<GameHub> hub) : 
             var (instanceId, ownerType, fieldPath, value) = await sheets.PatchFieldAsync(gameId, id, UserId, req.FieldPath, req.Value);
             object? outValue = value is null ? null : JsonSerializer.Deserialize<object>(value.Value.GetRawText());
             await BroadcastSheet(gameId, ownerType, "SheetFieldUpdated",
-                new { instanceId, fieldPath, value = outValue, updatedByUserId = UserId });
+                new { instanceId, fieldPath, value = outValue, updatedByUserId = UserId }, instanceId);
             return Ok(new { fieldPath, value = outValue });
         }
         catch (ArgumentException ex) { return BadRequest(ex.Message); }

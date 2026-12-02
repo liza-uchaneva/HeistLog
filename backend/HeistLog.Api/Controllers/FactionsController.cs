@@ -11,6 +11,7 @@ namespace HeistLog.Api.Controllers;
 
 public record FactionRequest([MaxLength(200)] string Name, string? Description);
 public record StatusValueRequest(int Value);
+public record FactionTemplateRequest(Guid TemplateId);
 
 [ApiController]
 [Route("api/games/{gameId:guid}/factions")]
@@ -42,6 +43,19 @@ public class FactionsController(IFactionService factions, IHubContext<GameHub> h
     [HttpGet]
     public Task<IActionResult> List(Guid gameId) =>
         Run(async () => Ok(await factions.ListAsync(gameId, UserId)));
+
+    [HttpGet("template")]
+    public Task<IActionResult> GetTemplate(Guid gameId) =>
+        Run(async () => await factions.GetTemplateAsync(gameId, UserId) is { } t ? Ok(t) : NoContent());
+
+    [HttpPut("template")]
+    public Task<IActionResult> SetTemplate(Guid gameId, [FromBody] FactionTemplateRequest request) =>
+        Run(async () =>
+        {
+            await factions.SetTemplateAsync(gameId, UserId, request.TemplateId);
+            await NotifyFactionsChangedAsync(gameId, notifyPlayers: true);
+            return Ok(await factions.GetTemplateAsync(gameId, UserId));
+        });
 
     [HttpGet("{id:guid}")]
     public Task<IActionResult> Get(Guid gameId, Guid id) =>

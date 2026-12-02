@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HeistLog.Infrastructure.Services;
 
-public class FactionService(AppDbContext db) : IFactionService
+public class FactionService(AppDbContext db, ISheetService sheets) : IFactionService
 {
     private string _contentRootPath = string.Empty;
     public void SetContentRootPath(string path) => _contentRootPath = path;
@@ -89,7 +89,14 @@ public class FactionService(AppDbContext db) : IFactionService
         if (value is < -3 or > 3) throw new ArgumentException("Status must be between -3 and +3.");
     }
 
-    private Task<Guid?> SheetIdAsync(Faction f) => Task.FromResult<Guid?>(null);
+    private async Task<Guid?> SheetIdAsync(Faction f)
+    {
+        var owner = f.Id.ToString();
+        return await db.SheetInstances
+            .Where(i => i.GameId == f.GameId && i.OwnerType == "faction" && i.OwnerId == owner)
+            .Select(i => (Guid?)i.Id)
+            .FirstOrDefaultAsync();
+    }
 
     // GM view of a faction after a GM write, plus whether players should hear about it.
     private async Task<FactionResult> GmResultAsync(Guid gameId, Guid factionId, string userId, bool wasVisible)
@@ -134,8 +141,17 @@ public class FactionService(AppDbContext db) : IFactionService
             CreatedById = userId,
             CreatedAt = DateTimeOffset.UtcNow,
         };
-        db.GameEntities.Add(faction);
-        await db.SaveChangesAsync();
+        var templateId = await db.Games.Where(g => g.Id == gameId).Select(g => g.FactionTemplateId).FirstOrDefaultAsync();
+
+        // The faction and its sheet are created together or not at all.
+        await using (var tx = await db.Database.BeginTransactionAsync())
+        {
+            db.GameEntities.Add(faction);
+            await db.SaveChangesAsync();
+            if (templateId is { } tid)
+                await sheets.CreateFactionSheetAsync(gameId, userId, tid, faction.Id);
+            await tx.CommitAsync();
+        }
         return await GmResultAsync(gameId, faction.Id, userId, wasVisible: true);
     }
 
@@ -168,6 +184,10 @@ public class FactionService(AppDbContext db) : IFactionService
             ?? throw new KeyNotFoundException();
         var wasVisible = !f.IsHiddenFromPlayers;
         var imagePath = f.ImagePath;
+        var owner = factionId.ToString();
+        // Sheet values and sheet notes cascade from the instance.
+        db.SheetInstances.RemoveRange(
+            await db.SheetInstances.Where(i => i.GameId == gameId && i.OwnerType == "faction" && i.OwnerId == owner).ToListAsync());
         db.GameEntities.Remove(f);
         await db.SaveChangesAsync();
         if (imagePath != null) EntityHelpers.DeleteImageFile(_contentRootPath, imagePath);
@@ -266,6 +286,33 @@ public class FactionService(AppDbContext db) : IFactionService
         }
         await db.SaveChangesAsync();
         return new FactionChange(pair.All(f => !f.IsHiddenFromPlayers));
+    }
+
+    // ── template ─────────────────────────────────────────────────────────────
+
+    public async Task<FactionTemplateDto?> GetTemplateAsync(Guid gameId, string userId)
+    {
+        await EnsureParticipantAsync(gameId, userId);
+        return await db.Games
+            .Where(g => g.Id == gameId && g.FactionTemplateId != null)
+            .Select(g => new FactionTemplateDto(g.FactionTemplate!.Id, g.FactionTemplate.Name))
+            .FirstOrDefaultAsync();
+    }
+
+    public async Task SetTemplateAsync(Guid gameId, string userId, Guid templateId)
+    {
+        await EnsureGmAsync(gameId, userId);
+        var template = await db.SheetTemplates.FirstOrDefaultAsync(t => t.Id == templateId && !t.IsDeleted)
+            ?? throw new ArgumentException("That template doesn't exist.");
+        if (template.SheetType != "faction")
+            throw new ArgumentException("Only faction templates (sheet_type: faction) can be used for factions.");
+
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var game = await db.Games.FirstAsync(g => g.Id == gameId);
+        game.FactionTemplateId = templateId;
+        await db.SaveChangesAsync();
+        await sheets.ApplyFactionTemplateAsync(gameId, userId, templateId);
+        await tx.CommitAsync();
     }
 
     // ── members ──────────────────────────────────────────────────────────────
