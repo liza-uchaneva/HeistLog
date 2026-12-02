@@ -7,8 +7,8 @@ import { EntityList } from '../EntityList'
 import { FactionDirectory } from '../factions/FactionDirectory'
 import { FactionMap } from '../factions/FactionMap'
 
-type Tab = 'clocks' | 'people' | 'places' | 'map' | 'factions'
-const TABS: Tab[] = ['clocks', 'people', 'places', 'map', 'factions']
+type Tab = 'clocks' | 'people' | 'places' | 'factions' | 'map'
+const TABS: Tab[] = ['clocks', 'people', 'places', 'factions', 'map']
 
 interface GameSectionProps {
   game: GameDetailDto
