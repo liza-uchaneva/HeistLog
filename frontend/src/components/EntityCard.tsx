@@ -5,6 +5,7 @@ import { ClockFace } from './ClockFace'
 import { EntityImageModal } from './EntityImageModal'
 import { EntityNotes } from './EntityNotes'
 import { LinkedClocksPanel } from './LinkedClocksPanel'
+import { FactionBadges } from './factions/FactionBadges'
 
 type EntityDto = PersonDto | PlaceDto
 
@@ -29,7 +30,7 @@ interface EntityCardProps {
 }
 
 export function EntityCard({
-  entity, entityType, isGm, currentUserId, gmUserId, availableClocks,
+  entity, entityType, gameId, isGm, currentUserId, gmUserId, availableClocks,
   onUpdate, onDelete, onUploadImage, onDeleteImage, onToggleVisibility,
   onAddNote, onDeleteNote, onLinkClock, onUnlinkClock, onEditSave,
 }: EntityCardProps) {
@@ -100,6 +101,7 @@ export function EntityCard({
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2">
               <span className="text-hl-text text-[12px] font-medium truncate">{entity.name}</span>
+              {'factions' in entity && <FactionBadges gameId={gameId} factions={entity.factions} />}
               {isHidden && (
                 <span className="text-[9px] px-1 py-0.5 bg-hl-red-bg border border-hl-red-border text-hl-red rounded">
                   hidden
