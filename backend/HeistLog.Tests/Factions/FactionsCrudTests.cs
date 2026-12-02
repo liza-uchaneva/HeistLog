@@ -46,8 +46,7 @@ public class FactionsCrudTests(RecordingHubFactory factory) : IClassFixture<Reco
         var f = await CreateAsync(gm, gameId, "Bluecoats");
         var dto = await GetAsync(gm, gameId, f.Id);
         dto.Name.Should().Be("Bluecoats");
-        dto.Outgoing.Should().BeEmpty();
-        dto.Incoming.Should().BeEmpty();
+        dto.Links.Should().BeEmpty();
         dto.Members.Should().BeEmpty();
         dto.Notes.Should().BeEmpty();
         dto.LinkedClocks.Should().BeEmpty();

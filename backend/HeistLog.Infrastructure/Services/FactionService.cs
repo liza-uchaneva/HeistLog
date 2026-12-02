@@ -46,8 +46,7 @@ public class FactionService(AppDbContext db, ISheetService sheets) : IFactionSer
         EntityHelpers.FilterNotes(f.Notes, userId),
         EntityHelpers.MapClocks(f.ClockLinks, isGm),
         await MembersAsync(f.Id, isGm),
-        await OutgoingAsync(f, isGm),
-        await IncomingAsync(f, isGm),
+        await LinksAsync(f.Id, isGm),
         await SheetIdAsync(f));
 
     // A non-GM never sees hidden people in a member list.
@@ -61,28 +60,19 @@ public class FactionService(AppDbContext db, ISheetService sheets) : IFactionSer
                 m.Person.IsHiddenFromPlayers))
             .ToListAsync();
 
-    // One row per other faction the caller can see, sorted by name; Value is the stored row or 0.
-    private async Task<IReadOnlyList<FactionRelationDto>> RelationsAsync(Faction f, bool isGm, bool outgoing)
-    {
-        var others = await Factions(f.GameId)
-            .Where(o => o.Id != f.Id && (isGm || !o.IsHiddenFromPlayers))
-            .OrderBy(o => o.Name)
-            .Select(o => new { o.Id, o.Name, o.ImagePath, o.IsHiddenFromPlayers })
+    // Every link touching this faction, oldest first. A non-GM never sees a hidden link or a link
+    // whose other faction is hidden (this faction itself is visible, or LoadAsync would have thrown).
+    private async Task<IReadOnlyList<FactionLinkDto>> LinksAsync(Guid factionId, bool isGm) =>
+        await db.FactionLinks
+            .Where(l => l.FromFactionId == factionId || l.ToFactionId == factionId)
+            .Where(l => isGm || (!l.IsHiddenFromPlayers && !l.From.IsHiddenFromPlayers && !l.To.IsHiddenFromPlayers))
+            .OrderBy(l => l.CreatedAt).ThenBy(l => l.Id)
+            .Select(l => l.FromFactionId == factionId
+                ? new FactionLinkDto(l.Id, l.ToFactionId, l.To.Name, l.To.IsHiddenFromPlayers,
+                    "out", l.Label, l.Color, l.IsMutual, l.IsHiddenFromPlayers)
+                : new FactionLinkDto(l.Id, l.FromFactionId, l.From.Name, l.From.IsHiddenFromPlayers,
+                    "in", l.Label, l.Color, l.IsMutual, l.IsHiddenFromPlayers))
             .ToListAsync();
-        var values = outgoing
-            ? await db.FactionRelationships.Where(r => r.FromFactionId == f.Id)
-                .ToDictionaryAsync(r => r.ToFactionId, r => r.Value)
-            : await db.FactionRelationships.Where(r => r.ToFactionId == f.Id)
-                .ToDictionaryAsync(r => r.FromFactionId, r => r.Value);
-        return others
-            .Select(o => new FactionRelationDto(
-                o.Id, o.Name, o.ImagePath != null ? "/" + o.ImagePath : null,
-                values.GetValueOrDefault(o.Id), o.IsHiddenFromPlayers))
-            .ToList();
-    }
-
-    private Task<IReadOnlyList<FactionRelationDto>> OutgoingAsync(Faction f, bool isGm) => RelationsAsync(f, isGm, outgoing: true);
-    private Task<IReadOnlyList<FactionRelationDto>> IncomingAsync(Faction f, bool isGm) => RelationsAsync(f, isGm, outgoing: false);
 
     private static void CheckStatus(int value)
     {
@@ -254,38 +244,74 @@ public class FactionService(AppDbContext db, ISheetService sheets) : IFactionSer
         return await GmResultAsync(gameId, factionId, userId, !f.IsHiddenFromPlayers);
     }
 
-    // 0 deletes the row (Neutral is never stored); any other value upserts it.
-    public async Task<FactionChange> SetRelationshipAsync(Guid gameId, Guid fromId, Guid toId, string userId, int value)
+    // ── links ────────────────────────────────────────────────────────────────
+
+    // Validates the input and loads both factions; returns the normalised label and colour.
+    private async Task<(string Label, string Color, bool BothVisible)> CheckLinkAsync(Guid gameId, FactionLinkInput input)
     {
-        await EnsureGmAsync(gameId, userId);
-        CheckStatus(value);
-        if (fromId == toId) throw new ArgumentException("A faction can't have a relationship with itself.");
+        var label = (input.Label ?? "").Trim();
+        if (label.Length == 0) throw new ArgumentException("A link needs some text.");
+        if (label.Length > 100) throw new ArgumentException("Link text can be at most 100 characters.");
+        var color = (input.Color ?? "").Trim().ToLowerInvariant();
+        if (!FactionLinkColors.All.Contains(color))
+            throw new ArgumentException($"Colour must be one of: {string.Join(", ", FactionLinkColors.All)}.");
+        if (input.FromFactionId == input.ToFactionId)
+            throw new ArgumentException("A faction can't be linked to itself.");
 
         var pair = await Factions(gameId)
-            .Where(f => f.Id == fromId || f.Id == toId)
-            .Select(f => new { f.Id, f.IsHiddenFromPlayers })
+            .Where(f => f.Id == input.FromFactionId || f.Id == input.ToFactionId)
+            .Select(f => f.IsHiddenFromPlayers)
             .ToListAsync();
         if (pair.Count != 2) throw new KeyNotFoundException();
+        return (label, color, pair.All(hidden => !hidden));
+    }
 
-        var row = await db.FactionRelationships
-            .FirstOrDefaultAsync(r => r.FromFactionId == fromId && r.ToFactionId == toId);
-        if (value == 0)
+    private async Task<bool> PlayerVisibleAsync(FactionLink l) =>
+        !l.IsHiddenFromPlayers && !await Factions(l.GameId).AnyAsync(f =>
+            (f.Id == l.FromFactionId || f.Id == l.ToFactionId) && f.IsHiddenFromPlayers);
+
+    public async Task<FactionLinkResult> CreateLinkAsync(Guid gameId, string userId, FactionLinkInput input)
+    {
+        await EnsureGmAsync(gameId, userId);
+        var (label, color, bothVisible) = await CheckLinkAsync(gameId, input);
+        var link = new FactionLink
         {
-            if (row != null) db.FactionRelationships.Remove(row);
-        }
-        else if (row != null)
-        {
-            row.Value = value;
-        }
-        else
-        {
-            db.FactionRelationships.Add(new FactionRelationship
-            {
-                Id = Guid.NewGuid(), GameId = gameId, FromFactionId = fromId, ToFactionId = toId, Value = value,
-            });
-        }
+            Id = Guid.NewGuid(), GameId = gameId,
+            FromFactionId = input.FromFactionId, ToFactionId = input.ToFactionId,
+            Label = label, Color = color, IsMutual = input.IsMutual,
+            IsHiddenFromPlayers = input.IsHiddenFromPlayers, CreatedAt = DateTime.UtcNow,
+        };
+        db.FactionLinks.Add(link);
         await db.SaveChangesAsync();
-        return new FactionChange(pair.All(f => !f.IsHiddenFromPlayers));
+        return new FactionLinkResult(link.Id, bothVisible && !link.IsHiddenFromPlayers);
+    }
+
+    public async Task<FactionLinkResult> UpdateLinkAsync(Guid gameId, Guid linkId, string userId, FactionLinkInput input)
+    {
+        await EnsureGmAsync(gameId, userId);
+        var link = await db.FactionLinks.FirstOrDefaultAsync(l => l.Id == linkId && l.GameId == gameId)
+            ?? throw new KeyNotFoundException();
+        var wasVisible = await PlayerVisibleAsync(link);
+        var (label, color, bothVisible) = await CheckLinkAsync(gameId, input);
+        link.FromFactionId = input.FromFactionId;
+        link.ToFactionId = input.ToFactionId;
+        link.Label = label;
+        link.Color = color;
+        link.IsMutual = input.IsMutual;
+        link.IsHiddenFromPlayers = input.IsHiddenFromPlayers;
+        await db.SaveChangesAsync();
+        return new FactionLinkResult(link.Id, wasVisible || (bothVisible && !link.IsHiddenFromPlayers));
+    }
+
+    public async Task<FactionLinkResult> DeleteLinkAsync(Guid gameId, Guid linkId, string userId)
+    {
+        await EnsureGmAsync(gameId, userId);
+        var link = await db.FactionLinks.FirstOrDefaultAsync(l => l.Id == linkId && l.GameId == gameId)
+            ?? throw new KeyNotFoundException();
+        var wasVisible = await PlayerVisibleAsync(link);
+        db.FactionLinks.Remove(link);
+        await db.SaveChangesAsync();
+        return new FactionLinkResult(link.Id, wasVisible);
     }
 
     // ── graph ────────────────────────────────────────────────────────────────
@@ -311,15 +337,20 @@ public class FactionService(AppDbContext db, ISheetService sheets) : IFactionSer
             f.Id.ToString(), f.Name, f.ImagePath != null ? "/" + f.ImagePath : null,
             IsCrew: false, IsHidden: isGm && f.IsHiddenFromPlayers, f.MapX, f.MapY)));
 
-        var relations = await db.FactionRelationships
-            .Where(r => r.GameId == gameId)
-            .Select(r => new { r.FromFactionId, r.ToFactionId, r.Value })
+        var links = await db.FactionLinks
+            .Where(l => l.GameId == gameId && (isGm || !l.IsHiddenFromPlayers))
+            .OrderBy(l => l.CreatedAt).ThenBy(l => l.Id)
+            .Select(l => new { l.Id, l.FromFactionId, l.ToFactionId, l.Label, l.Color, l.IsMutual, l.IsHiddenFromPlayers })
             .ToListAsync();
-        var edges = relations
-            .Where(r => ids.Contains(r.FromFactionId) && ids.Contains(r.ToFactionId))
-            .Select(r => new FactionGraphEdgeDto(r.FromFactionId.ToString(), r.ToFactionId.ToString(), r.Value))
+        var edges = links
+            .Where(l => ids.Contains(l.FromFactionId) && ids.Contains(l.ToFactionId))
+            .Select(l => new FactionGraphEdgeDto(
+                l.Id.ToString(), "link", l.FromFactionId.ToString(), l.ToFactionId.ToString(), null,
+                l.Label, l.Color, l.IsMutual, IsHidden: isGm && l.IsHiddenFromPlayers))
             .Concat(visible.Where(f => f.CrewStatus != 0)
-                .Select(f => new FactionGraphEdgeDto("crew", f.Id.ToString(), f.CrewStatus)))
+                .Select(f => new FactionGraphEdgeDto(
+                    $"crew|{f.Id}", "crew", "crew", f.Id.ToString(), f.CrewStatus,
+                    null, null, IsMutual: false, IsHidden: false)))
             .ToList();
         return new FactionGraphDto(nodes, edges);
     }

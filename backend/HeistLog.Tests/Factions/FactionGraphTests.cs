@@ -23,20 +23,20 @@ public class FactionGraphTests(RecordingHubFactory factory) : IClassFixture<Reco
     }
 
     [Fact]
-    public async Task Graph_EdgesFromRelationshipsAndCrewStatus()
+    public async Task Graph_EdgesFromLinksAndCrewStatus()
     {
         var (gm, _, gameId) = await SetupGameAsync(factory);
         var a = await CreateAsync(gm, gameId, "A");
         var b = await CreateAsync(gm, gameId, "B");
-        (await gm.PutAsJsonAsync(Url(gameId, $"/{a.Id}/relationships/{b.Id}"), new { value = -2 })).EnsureSuccessStatusCode();
+        var linkId = await FactionLinkTests.CreateLinkIdAsync(gm, gameId, a.Id, b.Id, "owes money to", "red", mutual: true);
         (await gm.PutAsJsonAsync(Url(gameId, $"/{a.Id}/crew-status"), new { value = 2 })).EnsureSuccessStatusCode();
 
         var g = await GraphAsync(gm, gameId);
         g.Nodes.Select(n => n.Id).Should().Equal("crew", a.Id.ToString(), b.Id.ToString());
         g.Edges.Should().BeEquivalentTo(new[]
         {
-            new FactionGraphEdgeDto(a.Id.ToString(), b.Id.ToString(), -2),
-            new FactionGraphEdgeDto("crew", a.Id.ToString(), 2),
+            new FactionGraphEdgeDto(linkId.ToString(), "link", a.Id.ToString(), b.Id.ToString(), null, "owes money to", "red", true, false),
+            new FactionGraphEdgeDto($"crew|{a.Id}", "crew", "crew", a.Id.ToString(), 2, null, null, false, false),
         });
     }
 
@@ -46,8 +46,8 @@ public class FactionGraphTests(RecordingHubFactory factory) : IClassFixture<Reco
         var (gm, player, gameId) = await SetupGameAsync(factory);
         var a = await CreateAsync(gm, gameId, "A");
         var b = await CreateAsync(gm, gameId, "B", hidden: true);
-        (await gm.PutAsJsonAsync(Url(gameId, $"/{a.Id}/relationships/{b.Id}"), new { value = 1 })).EnsureSuccessStatusCode();
-        (await gm.PutAsJsonAsync(Url(gameId, $"/{b.Id}/relationships/{a.Id}"), new { value = 3 })).EnsureSuccessStatusCode();
+        await FactionLinkTests.CreateLinkIdAsync(gm, gameId, a.Id, b.Id, "one");
+        await FactionLinkTests.CreateLinkIdAsync(gm, gameId, b.Id, a.Id, "two");
         (await gm.PutAsJsonAsync(Url(gameId, $"/{b.Id}/crew-status"), new { value = -3 })).EnsureSuccessStatusCode();
 
         var g = await GraphAsync(player, gameId);

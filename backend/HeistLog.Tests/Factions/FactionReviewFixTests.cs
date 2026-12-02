@@ -67,16 +67,6 @@ public class FactionReviewFixTests(RecordingHubFactory factory) : IClassFixture<
     }
 
     [Fact]
-    public async Task SetRelationship_Returns204()
-    {
-        var (gm, _, gameId) = await SetupGameAsync(factory);
-        var a = await CreateAsync(gm, gameId, "A");
-        var b = await CreateAsync(gm, gameId, "B");
-        (await gm.PutAsJsonAsync(Url(gameId, $"/{a.Id}/relationships/{b.Id}"), new { value = 1 }))
-            .StatusCode.Should().Be(HttpStatusCode.NoContent);
-    }
-
-    [Fact]
     public async Task DeleteFaction_ViaPeopleRoute_404_AndFactionRemains()
     {
         var (gm, _, gameId) = await SetupGameAsync(factory);

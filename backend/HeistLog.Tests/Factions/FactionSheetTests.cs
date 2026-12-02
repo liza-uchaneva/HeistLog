@@ -216,8 +216,8 @@ public class FactionSheetTests(RecordingHubFactory factory) : IClassFixture<Reco
         (await SetTemplate(gm, gameId, await UploadAsync(gm, FactionYaml))).EnsureSuccessStatusCode();
         var a = await CreateAsync(gm, gameId, "A");
         var b = await CreateAsync(gm, gameId, "B");
-        (await gm.PutAsJsonAsync(Url(gameId, $"/{a.Id}/relationships/{b.Id}"), new { value = 2 })).EnsureSuccessStatusCode();
-        (await gm.PutAsJsonAsync(Url(gameId, $"/{b.Id}/relationships/{a.Id}"), new { value = -1 })).EnsureSuccessStatusCode();
+        await FactionLinkTests.CreateLinkIdAsync(gm, gameId, a.Id, b.Id, "one");
+        await FactionLinkTests.CreateLinkIdAsync(gm, gameId, b.Id, a.Id, "two");
         var rook = await CreatePersonAsync(gm, gameId, "Rook");
         (await gm.PostAsync(Url(gameId, $"/{a.Id}/members/{rook}"), null)).EnsureSuccessStatusCode();
         var sheetId = (await GetAsync(gm, gameId, a.Id)).SheetId!.Value;
@@ -232,8 +232,7 @@ public class FactionSheetTests(RecordingHubFactory factory) : IClassFixture<Reco
         (await gm.DeleteAsync(Url(gameId, $"/{a.Id}"))).StatusCode.Should().Be(HttpStatusCode.NoContent);
 
         var bDto = await GetAsync(gm, gameId, b.Id);
-        bDto.Incoming.Should().NotContain(r => r.FactionId == a.Id);
-        bDto.Outgoing.Should().NotContain(r => r.FactionId == a.Id);
+        bDto.Links.Should().BeEmpty();
         (await gm.GetAsync($"/api/games/{gameId}/sheets/{sheetId}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
         File.Exists(imageFile).Should().BeFalse();
     }

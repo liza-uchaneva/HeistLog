@@ -141,12 +141,30 @@ public class FactionsController(IFactionService factions, IHubContext<GameHub> h
     public Task<IActionResult> SetCrewStatus(Guid gameId, Guid id, [FromBody] StatusValueRequest request) =>
         Run(async () => await Changed(gameId, await factions.SetCrewStatusAsync(gameId, id, UserId, request.Value)));
 
-    [HttpPut("{id:guid}/relationships/{otherId:guid}")]
-    public Task<IActionResult> SetRelationship(Guid gameId, Guid id, Guid otherId, [FromBody] StatusValueRequest request) =>
+    [HttpPost("links")]
+    public Task<IActionResult> CreateLink(Guid gameId, [FromBody] FactionLinkInput request) =>
         Run(async () =>
         {
-            var change = await factions.SetRelationshipAsync(gameId, id, otherId, UserId, request.Value);
-            await NotifyFactionsChangedAsync(gameId, change.NotifyPlayers);
+            var result = await factions.CreateLinkAsync(gameId, UserId, request);
+            await NotifyFactionsChangedAsync(gameId, result.NotifyPlayers);
+            return Ok(new FactionLinkCreated(result.LinkId));
+        });
+
+    [HttpPut("links/{linkId:guid}")]
+    public Task<IActionResult> UpdateLink(Guid gameId, Guid linkId, [FromBody] FactionLinkInput request) =>
+        Run(async () =>
+        {
+            var result = await factions.UpdateLinkAsync(gameId, linkId, UserId, request);
+            await NotifyFactionsChangedAsync(gameId, result.NotifyPlayers);
+            return NoContent();
+        });
+
+    [HttpDelete("links/{linkId:guid}")]
+    public Task<IActionResult> DeleteLink(Guid gameId, Guid linkId) =>
+        Run(async () =>
+        {
+            var result = await factions.DeleteLinkAsync(gameId, linkId, UserId);
+            await NotifyFactionsChangedAsync(gameId, result.NotifyPlayers);
             return NoContent();
         });
 

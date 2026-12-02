@@ -17,7 +17,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<EntityNote> EntityNotes { get; set; } = null!;
     public DbSet<EntityClockLink> EntityClockLinks { get; set; } = null!;
     public DbSet<FactionMember> FactionMembers { get; set; } = null!;
-    public DbSet<FactionRelationship> FactionRelationships { get; set; } = null!;
+    public DbSet<FactionLink> FactionLinks { get; set; } = null!;
     public DbSet<SheetTemplate> SheetTemplates { get; set; } = null!;
     public DbSet<SheetInstance> SheetInstances { get; set; } = null!;
     public DbSet<SheetValue> SheetValues { get; set; } = null!;
@@ -70,17 +70,20 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
                 .HasForeignKey(m => m.PersonId).OnDelete(DeleteBehavior.Cascade);
         });
 
-        builder.Entity<FactionRelationship>(entity =>
+        builder.Entity<FactionLink>(entity =>
         {
-            entity.HasOne(r => r.From).WithMany(f => f.OutgoingRelationships)
-                .HasForeignKey(r => r.FromFactionId).OnDelete(DeleteBehavior.Cascade);
-            entity.HasOne(r => r.To).WithMany()
-                .HasForeignKey(r => r.ToFactionId).OnDelete(DeleteBehavior.Cascade);
-            entity.HasIndex(r => new { r.FromFactionId, r.ToFactionId }).IsUnique();
+            entity.HasOne(l => l.From).WithMany(f => f.OutgoingLinks)
+                .HasForeignKey(l => l.FromFactionId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(l => l.To).WithMany(f => f.IncomingLinks)
+                .HasForeignKey(l => l.ToFactionId).OnDelete(DeleteBehavior.Cascade);
+            entity.Property(l => l.Label).HasMaxLength(100);
+            entity.Property(l => l.Color).HasMaxLength(10);
+            entity.HasIndex(l => l.GameId);
             entity.ToTable(t =>
             {
-                t.HasCheckConstraint("CK_FactionRelationships_NotSelf", "\"FromFactionId\" <> \"ToFactionId\"");
-                t.HasCheckConstraint("CK_FactionRelationships_Value", "\"Value\" BETWEEN -3 AND 3 AND \"Value\" <> 0");
+                t.HasCheckConstraint("CK_FactionLinks_NotSelf", "\"FromFactionId\" <> \"ToFactionId\"");
+                t.HasCheckConstraint("CK_FactionLinks_Color",
+                    "\"Color\" IN ('red','amber','green','blue','purple','grey')");
             });
         });
 

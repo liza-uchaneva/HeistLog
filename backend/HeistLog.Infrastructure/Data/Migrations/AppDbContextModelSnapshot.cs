@@ -105,6 +105,56 @@ namespace HeistLog.Infrastructure.Data.Migrations
                     b.ToTable("EntityNotes");
                 });
 
+            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.FactionLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("FromFactionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("GameId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsHiddenFromPlayers")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsMutual")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("ToFactionId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FromFactionId");
+
+                    b.HasIndex("GameId");
+
+                    b.HasIndex("ToFactionId");
+
+                    b.ToTable("FactionLinks", t =>
+                        {
+                            t.HasCheckConstraint("CK_FactionLinks_Color", "\"Color\" IN ('red','amber','green','blue','purple','grey')");
+
+                            t.HasCheckConstraint("CK_FactionLinks_NotSelf", "\"FromFactionId\" <> \"ToFactionId\"");
+                        });
+                });
+
             modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.FactionMember", b =>
                 {
                     b.Property<Guid>("FactionId")
@@ -121,39 +171,6 @@ namespace HeistLog.Infrastructure.Data.Migrations
                     b.HasIndex("PersonId");
 
                     b.ToTable("FactionMembers");
-                });
-
-            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.FactionRelationship", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("FromFactionId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("GameId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("ToFactionId")
-                        .HasColumnType("uuid");
-
-                    b.Property<int>("Value")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ToFactionId");
-
-                    b.HasIndex("FromFactionId", "ToFactionId")
-                        .IsUnique();
-
-                    b.ToTable("FactionRelationships", t =>
-                        {
-                            t.HasCheckConstraint("CK_FactionRelationships_NotSelf", "\"FromFactionId\" <> \"ToFactionId\"");
-
-                            t.HasCheckConstraint("CK_FactionRelationships_Value", "\"Value\" BETWEEN -3 AND 3 AND \"Value\" <> 0");
-                        });
                 });
 
             modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.Game", b =>
@@ -771,6 +788,25 @@ namespace HeistLog.Infrastructure.Data.Migrations
                     b.Navigation("Entity");
                 });
 
+            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.FactionLink", b =>
+                {
+                    b.HasOne("HeistLog.Infrastructure.Data.Entities.Faction", "From")
+                        .WithMany("OutgoingLinks")
+                        .HasForeignKey("FromFactionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("HeistLog.Infrastructure.Data.Entities.Faction", "To")
+                        .WithMany("IncomingLinks")
+                        .HasForeignKey("ToFactionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("From");
+
+                    b.Navigation("To");
+                });
+
             modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.FactionMember", b =>
                 {
                     b.HasOne("HeistLog.Infrastructure.Data.Entities.Faction", "Faction")
@@ -788,25 +824,6 @@ namespace HeistLog.Infrastructure.Data.Migrations
                     b.Navigation("Faction");
 
                     b.Navigation("Person");
-                });
-
-            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.FactionRelationship", b =>
-                {
-                    b.HasOne("HeistLog.Infrastructure.Data.Entities.Faction", "From")
-                        .WithMany("OutgoingRelationships")
-                        .HasForeignKey("FromFactionId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("HeistLog.Infrastructure.Data.Entities.Faction", "To")
-                        .WithMany()
-                        .HasForeignKey("ToFactionId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("From");
-
-                    b.Navigation("To");
                 });
 
             modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.Game", b =>
@@ -1036,9 +1053,11 @@ namespace HeistLog.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.Faction", b =>
                 {
+                    b.Navigation("IncomingLinks");
+
                     b.Navigation("Members");
 
-                    b.Navigation("OutgoingRelationships");
+                    b.Navigation("OutgoingLinks");
                 });
 
             modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.Person", b =>

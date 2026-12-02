@@ -8,5 +8,6 @@ public class Faction : GameEntity
     public double? MapX { get; set; }
     public double? MapY { get; set; }
     public List<FactionMember> Members { get; set; } = [];
-    public List<FactionRelationship> OutgoingRelationships { get; set; } = [];
+    public List<FactionLink> OutgoingLinks { get; set; } = [];
+    public List<FactionLink> IncomingLinks { get; set; } = [];
 }

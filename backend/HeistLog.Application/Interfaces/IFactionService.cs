@@ -17,7 +17,9 @@ public interface IFactionService
     Task<FactionResult> UnlinkClockAsync(Guid gameId, Guid factionId, Guid clockId, string userId);
     Task<FactionNoteResult> AddNoteAsync(Guid gameId, Guid factionId, string userId, string content, string visibility);
     Task<FactionResult> SetCrewStatusAsync(Guid gameId, Guid factionId, string userId, int value);
-    Task<FactionChange> SetRelationshipAsync(Guid gameId, Guid fromId, Guid toId, string userId, int value);
+    Task<FactionLinkResult> CreateLinkAsync(Guid gameId, string userId, FactionLinkInput input);
+    Task<FactionLinkResult> UpdateLinkAsync(Guid gameId, Guid linkId, string userId, FactionLinkInput input);
+    Task<FactionLinkResult> DeleteLinkAsync(Guid gameId, Guid linkId, string userId);
     Task<FactionResult> AddMemberAsync(Guid gameId, Guid factionId, Guid personId, string userId);
     Task<FactionResult> RemoveMemberAsync(Guid gameId, Guid factionId, Guid personId, string userId);
     Task<FactionGraphDto> GetGraphAsync(Guid gameId, string userId);
