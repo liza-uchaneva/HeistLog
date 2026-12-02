@@ -7,6 +7,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   email_required:
     "Your account has no email address. Please use a different provider.",
   oauth_failed: "Sign-in failed. Please try again.",
+  account_exists:
+    "An account with this email already exists. Sign in with the provider you used before, then link this one in Settings.",
 };
 
 export function LoginPage() {

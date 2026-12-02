@@ -14,15 +14,18 @@ public class AuthController : ControllerBase
 {
     private readonly SignInManager<ApplicationUser> _signInManager;
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly ExternalLoginResolver _externalLoginResolver;
     private readonly string _frontendBaseUrl;
 
     public AuthController(
         SignInManager<ApplicationUser> signInManager,
         UserManager<ApplicationUser> userManager,
+        ExternalLoginResolver externalLoginResolver,
         IConfiguration configuration)
     {
         _signInManager = signInManager;
         _userManager = userManager;
+        _externalLoginResolver = externalLoginResolver;
         _frontendBaseUrl = configuration["Frontend:BaseUrl"] ?? "http://localhost:5173";
     }
 
@@ -78,30 +81,19 @@ public class AuthController : ControllerBase
         if (result.IsNotAllowed)
             return Redirect($"{_frontendBaseUrl}/login?error=account_not_allowed");
 
-        // Not found — new user, create account below
-        var email = info.Principal.FindFirstValue(ClaimTypes.Email) ?? string.Empty;
+        // No account linked to this login yet — link by verified email, or create one
+        var resolution = await _externalLoginResolver.FindOrCreateAsync(info);
+        var user = resolution.User;
 
-        if (string.IsNullOrEmpty(email))
-            return Redirect($"{_frontendBaseUrl}/login?error=email_required");
-
-        var displayName = info.Principal.Identity?.Name ?? email;
-
-        var user = new ApplicationUser
+        if (user == null)
         {
-            UserName = email,
-            Email = email,
-            DisplayName = displayName,
-        };
-
-        var createResult = await _userManager.CreateAsync(user);
-        if (!createResult.Succeeded)
-            return Redirect($"{_frontendBaseUrl}/login?error=user_creation_failed");
-
-        var addLoginResult = await _userManager.AddLoginAsync(user, info);
-        if (!addLoginResult.Succeeded)
-        {
-            await _userManager.DeleteAsync(user); // clean up orphaned user
-            return Redirect($"{_frontendBaseUrl}/login?error=user_creation_failed");
+            var error = resolution.Outcome switch
+            {
+                ExternalLoginOutcome.EmailRequired => "email_required",
+                ExternalLoginOutcome.AccountExists => "account_exists",
+                _ => "user_creation_failed",
+            };
+            return Redirect($"{_frontendBaseUrl}/login?error={error}");
         }
 
         await _signInManager.SignInAsync(user, isPersistent: true);
