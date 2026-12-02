@@ -137,7 +137,7 @@ public class FactionsController(IFactionService factions, IHubContext<GameHub> h
         {
             var change = await factions.SetRelationshipAsync(gameId, id, otherId, UserId, request.Value);
             await NotifyFactionsChangedAsync(gameId, change.NotifyPlayers);
-            return Ok();
+            return NoContent();
         });
 
     [HttpPost("{id:guid}/members/{personId:guid}")]

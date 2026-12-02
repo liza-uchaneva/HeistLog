@@ -42,7 +42,7 @@ public class PeopleController(IEntityService entityService, IHubContext<GameHub>
             if (!dto.IsHiddenFromPlayers)
             {
                 await Task.WhenAll(
-                    hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PersonAdded", dto));
+                    hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PersonAdded", await entityService.GetPersonPlayerViewAsync(gameId, dto.Id)));
             }
             return CreatedAtAction(nameof(Create), new { gameId }, dto);
         }
@@ -61,7 +61,7 @@ public class PeopleController(IEntityService entityService, IHubContext<GameHub>
             if (!dto.IsHiddenFromPlayers)
             {
                 await Task.WhenAll(
-                    hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PersonUpdated", dto));
+                    hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PersonUpdated", await entityService.GetPersonPlayerViewAsync(gameId, dto.Id)));
             }
             return Ok(dto);
         }
@@ -101,7 +101,7 @@ public class PeopleController(IEntityService entityService, IHubContext<GameHub>
             if (!dto.IsHiddenFromPlayers && result.WasHidden)
             {
                 await Task.WhenAll(
-                    hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PersonAdded", dto));
+                    hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PersonAdded", await entityService.GetPersonPlayerViewAsync(gameId, dto.Id)));
             }
             else if (dto.IsHiddenFromPlayers && !result.WasHidden)
             {
@@ -134,7 +134,7 @@ public class PeopleController(IEntityService entityService, IHubContext<GameHub>
             if (!dto.IsHiddenFromPlayers)
             {
                 await Task.WhenAll(
-                    hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PersonUpdated", dto));
+                    hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PersonUpdated", await entityService.GetPersonPlayerViewAsync(gameId, dto.Id)));
             }
             return Ok(dto);
         }
@@ -152,7 +152,7 @@ public class PeopleController(IEntityService entityService, IHubContext<GameHub>
             if (!dto.IsHiddenFromPlayers)
             {
                 await Task.WhenAll(
-                    hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PersonUpdated", dto));
+                    hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PersonUpdated", await entityService.GetPersonPlayerViewAsync(gameId, dto.Id)));
             }
             return Ok(dto);
         }

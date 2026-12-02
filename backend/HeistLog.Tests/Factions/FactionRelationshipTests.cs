@@ -48,8 +48,8 @@ public class FactionRelationshipTests(RecordingHubFactory factory) : IClassFixtu
         var (gm, _, gameId) = await SetupGameAsync(factory);
         var a = await CreateAsync(gm, gameId, "A");
         var b = await CreateAsync(gm, gameId, "B");
-        (await SetRel(gm, gameId, a.Id, b.Id, 2)).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await SetRel(gm, gameId, b.Id, a.Id, -1)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await SetRel(gm, gameId, a.Id, b.Id, 2)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await SetRel(gm, gameId, b.Id, a.Id, -1)).StatusCode.Should().Be(HttpStatusCode.NoContent);
 
         var dto = await GetAsync(gm, gameId, a.Id);
         dto.Outgoing.Single(r => r.FactionId == b.Id).Value.Should().Be(2);

@@ -13,6 +13,8 @@ public interface IEntityService
     Task<PersonDto> UploadPersonImageAsync(Guid gameId, Guid entityId, string userId, Stream imageStream, string extension);
     Task<PersonDto> DeletePersonImageAsync(Guid gameId, Guid entityId, string userId);
     Task<PersonClockResult> LinkClockToPersonAsync(Guid gameId, Guid entityId, Guid clockId, string userId);
+    // What players see of a person: no hidden-faction badges, no Personal notes, no hidden clocks.
+    Task<PersonDto> GetPersonPlayerViewAsync(Guid gameId, Guid entityId);
     Task<PersonClockResult> UnlinkClockFromPersonAsync(Guid gameId, Guid entityId, Guid clockId, string userId);
 
     // --- Places ---

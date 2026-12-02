@@ -180,6 +180,9 @@ public class EntityService(AppDbContext db) : IEntityService
             PlayerView: ToPersonDto(entity, "", isGm: false));
     }
 
+    public async Task<PersonDto> GetPersonPlayerViewAsync(Guid gameId, Guid entityId)
+        => ToPersonDto(await GetEntityInGameAsync<Person>(gameId, entityId), "", isGm: false);
+
     public async Task<PersonClockResult> UnlinkClockFromPersonAsync(
         Guid gameId, Guid entityId, Guid clockId, string userId)
     {
@@ -322,8 +325,9 @@ public class EntityService(AppDbContext db) : IEntityService
     public async Task<bool> DeleteEntityAsync(Guid gameId, Guid entityId, string userId)
     {
         await EnsureGmAsync(gameId, userId);
+        // Factions are deleted through FactionService, which also removes their sheet.
         var entity = await db.GameEntities
-            .FirstOrDefaultAsync(e => e.Id == entityId && e.GameId == gameId)
+            .FirstOrDefaultAsync(e => e.Id == entityId && e.GameId == gameId && !(e is Faction))
             ?? throw new KeyNotFoundException();
         var wasVisible = !entity.IsHiddenFromPlayers;
         if (entity.ImagePath != null)
@@ -339,11 +343,15 @@ public class EntityService(AppDbContext db) : IEntityService
     public async Task<EntityNoteDto> AddNoteAsync(
         Guid gameId, Guid entityId, string userId, string content, string visibility)
     {
-        var (isParticipant, _) = await GetRoleAsync(gameId, userId);
+        var (isParticipant, isGm) = await GetRoleAsync(gameId, userId);
         if (!isParticipant) throw new UnauthorizedAccessException();
 
-        _ = await db.GameEntities.FirstOrDefaultAsync(e => e.Id == entityId && e.GameId == gameId)
+        // People/places routes never reach factions (they have their own), and players never
+        // reach a hidden entity.
+        var entity = await db.GameEntities
+            .FirstOrDefaultAsync(e => e.Id == entityId && e.GameId == gameId && !(e is Faction))
             ?? throw new KeyNotFoundException();
+        if (entity.IsHiddenFromPlayers && !isGm) throw new KeyNotFoundException();
 
         if (!Enum.TryParse<NoteVisibility>(visibility, ignoreCase: true, out var vis))
             throw new ArgumentException($"Invalid visibility: {visibility}");
