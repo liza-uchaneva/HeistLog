@@ -350,6 +350,11 @@ export function FactionMap({ gameId, isGm }: { gameId: string; isGm: boolean }) 
             // The curve's midpoint (t = 0.5 on the quadratic), where the label sits.
             const mx = 0.25 * s.x + 0.5 * cx + 0.25 * endX
             const my = 0.25 * s.y + 0.5 * cy + 0.25 * endY
+            // Run the label along the curve (its tangent at the midpoint is parallel to the chord),
+            // flipped so it never reads upside down. The fan then separates labels at any angle.
+            let angle = (Math.atan2(endY - s.y, endX - s.x) * 180) / Math.PI
+            if (angle > 90) angle -= 180
+            else if (angle < -90) angle += 180
             return (
               <g key={e.id}>
                 <path
@@ -365,6 +370,7 @@ export function FactionMap({ gameId, isGm }: { gameId: string; isGm: boolean }) 
                   x={mx}
                   y={my}
                   dy="0.35em"
+                  transform={`rotate(${angle} ${mx} ${my})`}
                   textAnchor="middle"
                   paintOrder="stroke"
                   style={{
