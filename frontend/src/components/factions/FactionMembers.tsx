@@ -11,9 +11,10 @@ interface FactionMembersProps {
   isGm: boolean
   onAdd: (personId: string) => Promise<void>
   onRemove: (personId: string) => Promise<void>
+  onToggleHidden: (personId: string, hidden: boolean) => Promise<void>
 }
 
-export function FactionMembers({ gameId, members, people, isGm, onAdd, onRemove }: FactionMembersProps) {
+export function FactionMembers({ gameId, members, people, isGm, onAdd, onRemove, onToggleHidden }: FactionMembersProps) {
   const navigate = useNavigate()
   const [picking, setPicking] = useState(false)
   const candidates = people.filter(p => !members.some(m => m.personId === p.id))
@@ -27,8 +28,11 @@ export function FactionMembers({ gameId, members, people, isGm, onAdd, onRemove 
           <div
             key={m.personId}
             className={`flex items-center gap-1.5 bg-hl-inset rounded pl-1 pr-1.5 py-1 ${
-              m.isHiddenFromPlayers ? 'border border-dashed border-hl-entity-hidden opacity-70' : 'border border-hl-border'
+              m.isHiddenFromPlayers || m.isMembershipHidden
+                ? 'border border-dashed border-hl-entity-hidden opacity-70'
+                : 'border border-hl-border'
             }`}
+            title={m.isMembershipHidden ? 'Membership hidden from players' : undefined}
           >
             <button
               type="button"
@@ -45,6 +49,17 @@ export function FactionMembers({ gameId, members, people, isGm, onAdd, onRemove 
               )}
               <span className="text-hl-text-2 text-[10px]">{m.name}</span>
             </button>
+            {isGm && (
+              <button
+                type="button"
+                onClick={() => onToggleHidden(m.personId, !m.isMembershipHidden)}
+                aria-label={m.isMembershipHidden ? 'Show membership to players' : 'Hide membership from players'}
+                title={m.isMembershipHidden ? 'Show membership to players' : 'Hide membership from players'}
+                className={`text-[10px] cursor-pointer ${m.isMembershipHidden ? 'text-hl-red' : 'text-hl-border-mid hover:text-hl-text-2'}`}
+              >
+                {m.isMembershipHidden ? '⊘' : '👁'}
+              </button>
+            )}
             {isGm && (
               <button
                 type="button"

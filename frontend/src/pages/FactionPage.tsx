@@ -241,6 +241,7 @@ export function FactionPage() {
         isGm={isGm}
         onAdd={personId => act(() => factionsApi.addMember(gameId, f.id, personId))}
         onRemove={personId => act(() => factionsApi.removeMember(gameId, f.id, personId))}
+        onToggleHidden={(personId, hidden) => act(() => factionsApi.setMemberHidden(gameId, f.id, personId, hidden))}
       />
 
       <FactionLinks

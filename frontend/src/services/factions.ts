@@ -18,7 +18,8 @@ export interface FactionMemberDto {
   personId: string
   name: string
   imageUrl: string | null
-  isHiddenFromPlayers: boolean
+  isHiddenFromPlayers: boolean // the person is hidden
+  isMembershipHidden: boolean  // only this membership is hidden
 }
 
 // One link on a faction's page. direction is relative to that faction:
@@ -153,6 +154,8 @@ export const factionsApi = {
 
   addMember: (gameId: string, id: string, personId: string) =>
     fetchJson<FactionDto>(`${base(gameId)}/${id}/members/${personId}`, json('POST')),
+  setMemberHidden: (gameId: string, id: string, personId: string, isHiddenFromPlayers: boolean) =>
+    fetchJson<FactionDto>(`${base(gameId)}/${id}/members/${personId}/visibility`, json('PUT', { isHiddenFromPlayers })),
   removeMember: (gameId: string, id: string, personId: string) =>
     fetchJson<FactionDto>(`${base(gameId)}/${id}/members/${personId}`, json('DELETE')),
 
