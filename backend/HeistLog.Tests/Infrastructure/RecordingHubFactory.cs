@@ -9,7 +9,7 @@ namespace HeistLog.Tests.Infrastructure;
 
 /// <summary>
 /// Test factory that replaces IHubContext&lt;GameHub&gt; with a recorder, so tests can assert
-/// which SignalR groups an event was sent to (e.g. that character events skip observers).
+/// which SignalR groups an event was sent to (e.g. that hidden-entity events reach only the GM).
 /// </summary>
 public class RecordingHubFactory : TestWebApplicationFactory
 {

@@ -31,10 +31,6 @@ export default {
         'hl-red-border':   'var(--hl-red-border)',
         // Accents
         'hl-blue':         'var(--hl-blue)',
-        // Observer
-        'hl-observer-bg':     'var(--hl-observer-bg)',
-        'hl-observer-text':   'var(--hl-observer-text)',
-        'hl-observer-border': 'var(--hl-observer-border)',
         // Entity card
         'hl-entity-bg':     'var(--hl-entity-bg)',
         'hl-entity-border': 'var(--hl-entity-border)',

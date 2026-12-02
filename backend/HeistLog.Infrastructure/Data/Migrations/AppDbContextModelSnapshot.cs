@@ -237,37 +237,6 @@ namespace HeistLog.Infrastructure.Data.Migrations
                     b.ToTable("GamePlaybooks");
                 });
 
-            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.ObserverLink", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid>("GameId")
-                        .HasColumnType("uuid");
-
-                    b.Property<bool>("IsRevoked")
-                        .HasColumnType("boolean");
-
-                    b.Property<DateTimeOffset?>("RevokedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid>("Token")
-                        .HasColumnType("uuid");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("GameId");
-
-                    b.HasIndex("Token")
-                        .IsUnique();
-
-                    b.ToTable("ObserverLinks");
-                });
-
             modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.PlayerInvite", b =>
                 {
                     b.Property<Guid>("Id")
@@ -788,17 +757,6 @@ namespace HeistLog.Infrastructure.Data.Migrations
                     b.Navigation("Template");
                 });
 
-            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.ObserverLink", b =>
-                {
-                    b.HasOne("HeistLog.Infrastructure.Data.Entities.Game", "Game")
-                        .WithMany("ObserverLinks")
-                        .HasForeignKey("GameId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Game");
-                });
-
             modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.PlayerInvite", b =>
                 {
                     b.HasOne("HeistLog.Infrastructure.Identity.ApplicationUser", "CreatedBy")
@@ -931,8 +889,6 @@ namespace HeistLog.Infrastructure.Data.Migrations
                     b.Navigation("Entities");
 
                     b.Navigation("Invites");
-
-                    b.Navigation("ObserverLinks");
 
                     b.Navigation("Participants");
                 });

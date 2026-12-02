@@ -20,21 +20,11 @@ public record CreateCharacterRequest(Guid TemplateId);
 [Authorize]
 public class SheetsController(ISheetService sheets, IHubContext<GameHub> hub) : GameHubControllerBase
 {
-    private Task BroadcastAll(Guid gameId, string evt, object payload) =>
-        Task.WhenAll(
-            hub.Clients.Group(GmGroup(gameId)).SendAsync(evt, payload),
-            hub.Clients.Group(PlayersGroup(gameId)).SendAsync(evt, payload),
-            hub.Clients.Group(ObserversGroup(gameId)).SendAsync(evt, payload));
-
-    // Party scope — GM + players only, never observers (used for character sheets).
-    private Task BroadcastParty(Guid gameId, string evt, object payload) =>
+    // Sheet events go to the GM and the players. ownerType stays so scope can differ by owner later.
+    private Task BroadcastSheet(Guid gameId, string ownerType, string evt, object payload) =>
         Task.WhenAll(
             hub.Clients.Group(GmGroup(gameId)).SendAsync(evt, payload),
             hub.Clients.Group(PlayersGroup(gameId)).SendAsync(evt, payload));
-
-    // Crew sheets broadcast to everyone (incl. observers); character sheets stay party-only.
-    private Task BroadcastSheet(Guid gameId, string ownerType, string evt, object payload) =>
-        ownerType == "crew" ? BroadcastAll(gameId, evt, payload) : BroadcastParty(gameId, evt, payload);
 
     [HttpPost("/api/games/{gameId:guid}/characters")]
     public async Task<IActionResult> CreateCharacter(Guid gameId, [FromBody] CreateCharacterRequest req)
@@ -42,7 +32,7 @@ public class SheetsController(ISheetService sheets, IHubContext<GameHub> hub) : 
         try
         {
             var dto = await sheets.CreateCharacterAsync(gameId, UserId, req.TemplateId);
-            await BroadcastParty(gameId, "SheetInstanceCreated",
+            await BroadcastSheet(gameId, "character", "SheetInstanceCreated",
                 new { instanceId = dto.Id, templateName = dto.TemplateName, ownerType = dto.OwnerType, ownerId = dto.OwnerId });
             return CreatedAtAction(nameof(Get), new { gameId, id = dto.Id }, dto);
         }

@@ -13,7 +13,7 @@ public record AddPlaybookRequest(Guid TemplateId);
 [Authorize]
 public class PlaybooksController(IPlaybookService playbooks, IHubContext<GameHub> hub) : GameHubControllerBase
 {
-    // Party scope — GM + players only, never observers.
+    // GM and players.
     private Task BroadcastParty(Guid gameId, string evt, object payload) =>
         Task.WhenAll(
             hub.Clients.Group(GmGroup(gameId)).SendAsync(evt, payload),

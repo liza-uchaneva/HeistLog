@@ -8,7 +8,6 @@ import { LoginPage } from './pages/LoginPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { GamePage } from './pages/GamePage'
 import { JoinPage } from './pages/JoinPage'
-import { ObservePage } from './pages/ObservePage'
 import { GameEndedPage } from './pages/GameEndedPage'
 
 const queryClient = new QueryClient()
@@ -38,8 +37,6 @@ function AppRoutes() {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/join/:token" element={<JoinPage />} />
-        {/* /observe/:id must be outside ProtectedRoute — no auth required */}
-        <Route path="/observe/:id" element={<ObservePage />} />
         <Route element={<ProtectedRoute />}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/game/:id" element={<GamePage />} />
