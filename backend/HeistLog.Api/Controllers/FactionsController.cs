@@ -122,6 +122,14 @@ public class FactionsController(IFactionService factions, IHubContext<GameHub> h
             return Ok();
         });
 
+    [HttpPost("{id:guid}/members/{personId:guid}")]
+    public Task<IActionResult> AddMember(Guid gameId, Guid id, Guid personId) =>
+        Run(async () => await Changed(gameId, await factions.AddMemberAsync(gameId, id, personId, UserId)));
+
+    [HttpDelete("{id:guid}/members/{personId:guid}")]
+    public Task<IActionResult> RemoveMember(Guid gameId, Guid id, Guid personId) =>
+        Run(async () => await Changed(gameId, await factions.RemoveMemberAsync(gameId, id, personId, UserId)));
+
     [HttpPost("{id:guid}/notes")]
     public Task<IActionResult> AddNote(Guid gameId, Guid id, [FromBody] CreateNoteRequest request)
     {

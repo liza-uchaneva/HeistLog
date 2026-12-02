@@ -50,8 +50,16 @@ public class FactionService(AppDbContext db) : IFactionService
         await IncomingAsync(f, isGm),
         await SheetIdAsync(f));
 
-    private Task<IReadOnlyList<FactionMemberDto>> MembersAsync(Guid factionId, bool isGm) =>
-        Task.FromResult<IReadOnlyList<FactionMemberDto>>([]);
+    // A non-GM never sees hidden people in a member list.
+    private async Task<IReadOnlyList<FactionMemberDto>> MembersAsync(Guid factionId, bool isGm) =>
+        await db.FactionMembers
+            .Where(m => m.FactionId == factionId && (isGm || !m.Person.IsHiddenFromPlayers))
+            .OrderBy(m => m.Person.Name)
+            .Select(m => new FactionMemberDto(
+                m.PersonId, m.Person.Name,
+                m.Person.ImagePath != null ? "/" + m.Person.ImagePath : null,
+                m.Person.IsHiddenFromPlayers))
+            .ToListAsync();
 
     // One row per other faction the caller can see, sorted by name; Value is the stored row or 0.
     private async Task<IReadOnlyList<FactionRelationDto>> RelationsAsync(Faction f, bool isGm, bool outgoing)
@@ -258,6 +266,34 @@ public class FactionService(AppDbContext db) : IFactionService
         }
         await db.SaveChangesAsync();
         return new FactionChange(pair.All(f => !f.IsHiddenFromPlayers));
+    }
+
+    // ── members ──────────────────────────────────────────────────────────────
+
+    // Idempotent: adding an existing member changes nothing.
+    public async Task<FactionResult> AddMemberAsync(Guid gameId, Guid factionId, Guid personId, string userId)
+    {
+        await EnsureGmAsync(gameId, userId);
+        var f = await LoadAsync(gameId, factionId, isGm: true);
+        if (!await db.GameEntities.OfType<Person>().AnyAsync(p => p.Id == personId && p.GameId == gameId))
+            throw new KeyNotFoundException();
+        if (!await db.FactionMembers.AnyAsync(m => m.FactionId == factionId && m.PersonId == personId))
+        {
+            db.FactionMembers.Add(new FactionMember { FactionId = factionId, PersonId = personId, CreatedAt = DateTimeOffset.UtcNow });
+            await db.SaveChangesAsync();
+        }
+        return await GmResultAsync(gameId, factionId, userId, !f.IsHiddenFromPlayers);
+    }
+
+    public async Task<FactionResult> RemoveMemberAsync(Guid gameId, Guid factionId, Guid personId, string userId)
+    {
+        await EnsureGmAsync(gameId, userId);
+        var f = await LoadAsync(gameId, factionId, isGm: true);
+        var member = await db.FactionMembers.FirstOrDefaultAsync(m => m.FactionId == factionId && m.PersonId == personId)
+            ?? throw new KeyNotFoundException();
+        db.FactionMembers.Remove(member);
+        await db.SaveChangesAsync();
+        return await GmResultAsync(gameId, factionId, userId, !f.IsHiddenFromPlayers);
     }
 
     // ── notes (GM and players) ───────────────────────────────────────────────

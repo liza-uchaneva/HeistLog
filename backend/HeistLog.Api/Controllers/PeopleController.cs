@@ -109,6 +109,10 @@ public class PeopleController(IEntityService entityService, IHubContext<GameHub>
                     hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PersonRemoved", id));
             }
 
+            // Membership lists and badges depend on whether a person is hidden.
+            await Task.WhenAll(
+                hub.Clients.Group(GmGroup(gameId)).SendAsync("FactionsChanged"),
+                hub.Clients.Group(PlayersGroup(gameId)).SendAsync("FactionsChanged"));
             return Ok(dto);
         }
         catch (UnauthorizedAccessException) { return Forbid(); }

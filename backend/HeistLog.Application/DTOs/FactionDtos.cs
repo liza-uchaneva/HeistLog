@@ -25,3 +25,6 @@ public record FactionChange(bool NotifyPlayers);
 public record FactionResult(FactionDto Faction, bool NotifyPlayers);
 public record FactionNoteResult(EntityNoteDto Note, bool NotifyPlayers);
 public record FactionNoteDeleteResult(EntityNoteDeleteResult Deleted, bool NotifyPlayers);
+
+// A faction badge on a person's card.
+public record FactionBadgeDto(Guid Id, string Name, string? ImageUrl);

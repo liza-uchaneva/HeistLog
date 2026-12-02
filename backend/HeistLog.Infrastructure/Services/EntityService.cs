@@ -31,8 +31,11 @@ public class EntityService(AppDbContext db) : IEntityService
                 .ThenInclude(n => n.Author)
             .Include(e => e.ClockLinks)
                 .ThenInclude(cl => cl.Clock)
-            .FirstOrDefaultAsync(e => e.Id == entityId && e.GameId == gameId);
-        return entity ?? throw new KeyNotFoundException($"Entity {entityId} not in game {gameId}");
+            .FirstOrDefaultAsync(e => e.Id == entityId && e.GameId == gameId)
+            ?? throw new KeyNotFoundException($"Entity {entityId} not in game {gameId}");
+        if (entity is Person person)
+            await db.Entry(person).Collection(x => x.Memberships).Query().Include(m => m.Faction).LoadAsync();
+        return entity;
     }
 
     private static IReadOnlyList<EntityNoteDto> FilterNotes(
@@ -46,7 +49,16 @@ public class EntityService(AppDbContext db) : IEntityService
         e.ImagePath != null ? $"/{e.ImagePath}" : null,
         e.IsHiddenFromPlayers,
         FilterNotes(e.Notes, userId, isGm),
-        MapClocks(e.ClockLinks, isGm));
+        MapClocks(e.ClockLinks, isGm),
+        FactionBadges((Person)e, isGm));
+
+    // Badges for the factions a person belongs to; a non-GM never sees a hidden faction's badge.
+    private static IReadOnlyList<FactionBadgeDto> FactionBadges(Person p, bool isGm)
+        => p.Memberships
+            .Where(m => isGm || !m.Faction.IsHiddenFromPlayers)
+            .OrderBy(m => m.Faction.Name)
+            .Select(m => new FactionBadgeDto(m.FactionId, m.Faction.Name, EntityHelpers.ImageUrl(m.Faction)))
+            .ToList();
 
     private static PlaceDto ToPlaceDto(GameEntity e, string userId, bool isGm) => new(
         e.Id, e.Name, e.Description,
@@ -73,6 +85,7 @@ public class EntityService(AppDbContext db) : IEntityService
 
         var query = db.GameEntities.OfType<Person>()
             .Where(e => e.GameId == gameId)
+            .Include(e => e.Memberships).ThenInclude(m => m.Faction)
             .Include(e => e.Notes).ThenInclude(n => n.Author)
             .Include(e => e.ClockLinks).ThenInclude(cl => cl.Clock)
             .AsQueryable();
