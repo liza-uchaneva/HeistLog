@@ -120,32 +120,31 @@ export function ClockList({ gameId, clocks, isGm }: ClockListProps) {
 
   return (
     <div className="bg-hl-surface border border-hl-border rounded px-3 py-2.5">
-      {/* No heading here: the Clocks tab above already names the list. */}
-      {isGm && clocks.some(c => c.isTemporary) && (
-        <div className="flex justify-end mb-1">
+      {/* Filter tabs, with "Clear temporary clocks" on the same row (GM only). */}
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <div className="flex gap-1 text-[10px]">
+          {(['all', 'global', 'temporary'] as const).map(f => (
+            <button
+              key={f}
+              onClick={() => setFilter(f)}
+              className={`px-2 py-0.5 rounded capitalize cursor-pointer ${
+                filter === f
+                  ? 'bg-hl-gold-bg border border-hl-gold-border text-hl-gold'
+                  : 'text-hl-muted hover:text-hl-text-2'
+              }`}
+            >
+              {f === 'global' ? 'Global' : f === 'temporary' ? 'Temporary' : 'All'}
+            </button>
+          ))}
+        </div>
+        {isGm && clocks.some(c => c.isTemporary) && (
           <button
             onClick={handleDeleteTemporary}
             className="text-hl-red text-[10px] hover:text-red-400 cursor-pointer"
           >
             Clear temporary clocks
           </button>
-        </div>
-      )}
-
-      <div className="flex gap-1 text-[10px] mb-2">
-        {(['all', 'global', 'temporary'] as const).map(f => (
-          <button
-            key={f}
-            onClick={() => setFilter(f)}
-            className={`px-2 py-0.5 rounded capitalize cursor-pointer ${
-              filter === f
-                ? 'bg-hl-gold-bg border border-hl-gold-border text-hl-gold'
-                : 'text-hl-muted hover:text-hl-text-2'
-            }`}
-          >
-            {f === 'global' ? 'Global' : f === 'temporary' ? 'Temporary' : 'All'}
-          </button>
-        ))}
+        )}
       </div>
 
       {filteredClocks.length === 0 && !showCreate && (
