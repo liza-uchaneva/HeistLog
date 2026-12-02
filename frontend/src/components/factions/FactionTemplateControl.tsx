@@ -23,7 +23,18 @@ export function FactionTemplateControl({ gameId }: { gameId: string }) {
     setBusy(true)
     setError(null)
     try {
-      const uploaded = await sheetsApi.uploadTemplate(await file.text())
+      const yaml = await file.text()
+      // Check first (preview saves nothing), so a wrong or invalid file gives a clear message
+      // and doesn't end up in the template library.
+      const schema = await sheetsApi.previewTemplate(yaml)
+      if (schema.meta.sheetType !== 'faction') {
+        setError(
+          `This is a ${schema.meta.sheetType} template (sheet_type: ${schema.meta.sheetType}). ` +
+          'The faction template needs sheet_type: faction.'
+        )
+        return
+      }
+      const uploaded = await sheetsApi.uploadTemplate(yaml)
       await factionsApi.setTemplate(gameId, uploaded.id)
       queryClient.invalidateQueries({ queryKey: factionKeys.template(gameId) })
       queryClient.invalidateQueries({ queryKey: factionKeys.detailRoot(gameId) })
