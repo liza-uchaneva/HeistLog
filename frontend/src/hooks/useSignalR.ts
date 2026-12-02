@@ -114,14 +114,22 @@ export function useSignalR(
     const method = options?.joinMethod ?? 'JoinGame'
     const args = options?.joinArgs ?? [gameId]
 
+    // Set by cleanup. React StrictMode (dev) mounts effects twice, so the first
+    // connection is stopped mid-negotiation; that rejection is expected, not a failure.
+    let disposed = false
+
     connection
       .start()
-      .then(() => connection.invoke(method, ...args))
+      .then(() => {
+        if (!disposed) return connection.invoke(method, ...args)
+      })
       .catch((err: unknown) => {
+        if (disposed) return
         if (import.meta.env.DEV) console.error('SignalR connection failed:', err)
       })
 
     return () => {
+      disposed = true
       connection.stop()
     }
   }, [gameId])
