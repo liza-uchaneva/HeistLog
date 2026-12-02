@@ -20,13 +20,8 @@ public class EntityService(AppDbContext db) : IEntityService
         if (!isGm) throw new UnauthorizedAccessException();
     }
 
-    private async Task<(bool isParticipant, bool isGm)> GetRoleAsync(Guid gameId, string userId)
-    {
-        var participant = await db.GameParticipants
-            .FirstOrDefaultAsync(p => p.GameId == gameId && p.UserId == userId);
-        if (participant == null) return (false, false);
-        return (true, participant.Role == GameRole.GM);
-    }
+    private Task<(bool isParticipant, bool isGm)> GetRoleAsync(Guid gameId, string userId)
+        => EntityHelpers.GetRoleAsync(db, gameId, userId);
 
     private async Task<T> GetEntityInGameAsync<T>(Guid gameId, Guid entityId) where T : GameEntity
     {
@@ -41,25 +36,10 @@ public class EntityService(AppDbContext db) : IEntityService
     }
 
     private static IReadOnlyList<EntityNoteDto> FilterNotes(
-        IEnumerable<EntityNote> notes, string userId, bool isGm)
-        => notes
-            .Where(n =>
-                n.Visibility == NoteVisibility.Public ||
-                (n.Visibility == NoteVisibility.Personal && n.AuthorId == userId))
-            .OrderBy(n => n.CreatedAt)
-            .Select(n => new EntityNoteDto(
-                n.Id, n.Content, n.Visibility.ToString(),
-                n.AuthorId, n.Author.DisplayName, n.CreatedAt))
-            .ToList()
-            .AsReadOnly();
+        IEnumerable<EntityNote> notes, string userId, bool isGm) => EntityHelpers.FilterNotes(notes, userId);
 
     private static IReadOnlyList<LinkedClockDto> MapClocks(IEnumerable<EntityClockLink> links, bool isGm)
-        => links
-            .Where(l => isGm || l.Clock.IsVisibleToPlayers)
-            .Select(l => new LinkedClockDto(
-                l.Clock.Id, l.Clock.Name, l.Clock.CurrentValue, l.Clock.SegmentCount, l.Clock.IsTemporary))
-            .ToList()
-            .AsReadOnly();
+        => EntityHelpers.MapClocks(links, isGm);
 
     private static PersonDto ToPersonDto(GameEntity e, string userId, bool isGm) => new(
         e.Id, e.Name, e.Description,
@@ -81,28 +61,7 @@ public class EntityService(AppDbContext db) : IEntityService
         var entity = await db.GameEntities
             .FirstOrDefaultAsync(e => e.Id == entityId && e.GameId == gameId)
             ?? throw new KeyNotFoundException();
-
-        var uploadsDir = Path.Combine(_contentRootPath, "uploads", gameId.ToString());
-        Directory.CreateDirectory(uploadsDir);
-
-        var fileName = $"{entityId}{extension}";
-        var filePath = Path.Combine(uploadsDir, fileName);
-        var oldImagePath = entity.ImagePath;
-
-        // Write new file first
-        await using var fs = File.Create(filePath);
-        await imageStream.CopyToAsync(fs);
-
-        // Update DB only after write succeeds
-        entity.ImagePath = $"uploads/{gameId}/{fileName}";
-        await db.SaveChangesAsync();
-
-        // Delete old file only after DB is committed, and only if it's a different path
-        if (oldImagePath != null && oldImagePath != entity.ImagePath)
-        {
-            var oldFile = Path.Combine(_contentRootPath, oldImagePath);
-            if (File.Exists(oldFile)) File.Delete(oldFile);
-        }
+        await EntityHelpers.WriteImageAsync(db, _contentRootPath, entity, imageStream, extension);
     }
 
     // ── People ────────────────────────────────────────────────────────────────

@@ -105,6 +105,57 @@ namespace HeistLog.Infrastructure.Data.Migrations
                     b.ToTable("EntityNotes");
                 });
 
+            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.FactionMember", b =>
+                {
+                    b.Property<Guid>("FactionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PersonId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("FactionId", "PersonId");
+
+                    b.HasIndex("PersonId");
+
+                    b.ToTable("FactionMembers");
+                });
+
+            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.FactionRelationship", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("FromFactionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("GameId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ToFactionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Value")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ToFactionId");
+
+                    b.HasIndex("FromFactionId", "ToFactionId")
+                        .IsUnique();
+
+                    b.ToTable("FactionRelationships", t =>
+                        {
+                            t.HasCheckConstraint("CK_FactionRelationships_NotSelf", "\"FromFactionId\" <> \"ToFactionId\"");
+
+                            t.HasCheckConstraint("CK_FactionRelationships_Value", "\"Value\" BETWEEN -3 AND 3 AND \"Value\" <> 0");
+                        });
+                });
+
             modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.Game", b =>
                 {
                     b.Property<Guid>("Id")
@@ -121,6 +172,9 @@ namespace HeistLog.Infrastructure.Data.Migrations
                     b.Property<string>("Description")
                         .HasColumnType("text");
 
+                    b.Property<Guid?>("FactionTemplateId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text");
@@ -128,6 +182,8 @@ namespace HeistLog.Infrastructure.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedById");
+
+                    b.HasIndex("FactionTemplateId");
 
                     b.ToTable("Games");
                 });
@@ -312,7 +368,11 @@ namespace HeistLog.Infrastructure.Data.Migrations
 
                     b.HasIndex("TemplateId");
 
-                    b.HasIndex("GameId", "OwnerId")
+                    b.HasIndex(new[] { "GameId", "OwnerId" }, "IX_SheetInstances_FactionOwner")
+                        .IsUnique()
+                        .HasFilter("\"OwnerType\" = 'faction'");
+
+                    b.HasIndex(new[] { "GameId", "OwnerId" }, "IX_SheetInstances_GameId_OwnerId")
                         .IsUnique()
                         .HasFilter("\"OwnerType\" = 'character'");
 
@@ -626,6 +686,16 @@ namespace HeistLog.Infrastructure.Data.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.Faction", b =>
+                {
+                    b.HasBaseType("HeistLog.Infrastructure.Data.Entities.GameEntity");
+
+                    b.Property<int>("CrewStatus")
+                        .HasColumnType("integer");
+
+                    b.HasDiscriminator().HasValue("Faction");
+                });
+
             modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.Person", b =>
                 {
                     b.HasBaseType("HeistLog.Infrastructure.Data.Entities.GameEntity");
@@ -689,6 +759,44 @@ namespace HeistLog.Infrastructure.Data.Migrations
                     b.Navigation("Entity");
                 });
 
+            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.FactionMember", b =>
+                {
+                    b.HasOne("HeistLog.Infrastructure.Data.Entities.Faction", "Faction")
+                        .WithMany("Members")
+                        .HasForeignKey("FactionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("HeistLog.Infrastructure.Data.Entities.Person", "Person")
+                        .WithMany("Memberships")
+                        .HasForeignKey("PersonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Faction");
+
+                    b.Navigation("Person");
+                });
+
+            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.FactionRelationship", b =>
+                {
+                    b.HasOne("HeistLog.Infrastructure.Data.Entities.Faction", "From")
+                        .WithMany("OutgoingRelationships")
+                        .HasForeignKey("FromFactionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("HeistLog.Infrastructure.Data.Entities.Faction", "To")
+                        .WithMany()
+                        .HasForeignKey("ToFactionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("From");
+
+                    b.Navigation("To");
+                });
+
             modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.Game", b =>
                 {
                     b.HasOne("HeistLog.Infrastructure.Identity.ApplicationUser", "CreatedBy")
@@ -697,7 +805,14 @@ namespace HeistLog.Infrastructure.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("HeistLog.Infrastructure.Data.Entities.SheetTemplate", "FactionTemplate")
+                        .WithMany()
+                        .HasForeignKey("FactionTemplateId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("CreatedBy");
+
+                    b.Navigation("FactionTemplate");
                 });
 
             modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.GameEntity", b =>
@@ -905,6 +1020,18 @@ namespace HeistLog.Infrastructure.Data.Migrations
                     b.Navigation("Notes");
 
                     b.Navigation("Values");
+                });
+
+            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.Faction", b =>
+                {
+                    b.Navigation("Members");
+
+                    b.Navigation("OutgoingRelationships");
+                });
+
+            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.Person", b =>
+                {
+                    b.Navigation("Memberships");
                 });
 #pragma warning restore 612, 618
         }

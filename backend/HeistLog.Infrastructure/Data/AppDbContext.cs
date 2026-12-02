@@ -16,6 +16,8 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<GameEntity> GameEntities { get; set; } = null!;
     public DbSet<EntityNote> EntityNotes { get; set; } = null!;
     public DbSet<EntityClockLink> EntityClockLinks { get; set; } = null!;
+    public DbSet<FactionMember> FactionMembers { get; set; } = null!;
+    public DbSet<FactionRelationship> FactionRelationships { get; set; } = null!;
     public DbSet<SheetTemplate> SheetTemplates { get; set; } = null!;
     public DbSet<SheetInstance> SheetInstances { get; set; } = null!;
     public DbSet<SheetValue> SheetValues { get; set; } = null!;
@@ -56,7 +58,35 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
         builder.Entity<GameEntity>()
             .HasDiscriminator<string>("EntityType")
             .HasValue<Person>("Person")
-            .HasValue<Place>("Place");
+            .HasValue<Place>("Place")
+            .HasValue<Faction>("Faction");
+
+        builder.Entity<FactionMember>(entity =>
+        {
+            entity.HasKey(m => new { m.FactionId, m.PersonId });
+            entity.HasOne(m => m.Faction).WithMany(f => f.Members)
+                .HasForeignKey(m => m.FactionId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(m => m.Person).WithMany(p => p.Memberships)
+                .HasForeignKey(m => m.PersonId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<FactionRelationship>(entity =>
+        {
+            entity.HasOne(r => r.From).WithMany(f => f.OutgoingRelationships)
+                .HasForeignKey(r => r.FromFactionId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(r => r.To).WithMany()
+                .HasForeignKey(r => r.ToFactionId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(r => new { r.FromFactionId, r.ToFactionId }).IsUnique();
+            entity.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_FactionRelationships_NotSelf", "\"FromFactionId\" <> \"ToFactionId\"");
+                t.HasCheckConstraint("CK_FactionRelationships_Value", "\"Value\" BETWEEN -3 AND 3 AND \"Value\" <> 0");
+            });
+        });
+
+        builder.Entity<Game>()
+            .HasOne(g => g.FactionTemplate).WithMany()
+            .HasForeignKey(g => g.FactionTemplateId).OnDelete(DeleteBehavior.SetNull);
 
         builder.Entity<GameEntity>(entity =>
         {
@@ -134,9 +164,15 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
         // One character per player per game. Filtered so crew sheets (OwnerId null,
         // OwnerType 'crew') are excluded.
         builder.Entity<SheetInstance>()
-            .HasIndex(i => new { i.GameId, i.OwnerId })
+            .HasIndex(i => new { i.GameId, i.OwnerId }, "IX_SheetInstances_GameId_OwnerId")
             .IsUnique()
             .HasFilter("\"OwnerType\" = 'character'");
+
+        // One sheet per faction.
+        builder.Entity<SheetInstance>()
+            .HasIndex(i => new { i.GameId, i.OwnerId }, "IX_SheetInstances_FactionOwner")
+            .IsUnique()
+            .HasFilter("\"OwnerType\" = 'faction'");
 
         builder.Entity<SheetValue>(entity =>
         {

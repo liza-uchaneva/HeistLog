@@ -22,6 +22,13 @@ public static class ServiceExtensions
             svc.SetContentRootPath(env.ContentRootPath);
             return svc;
         });
+        services.AddScoped<IFactionService>(sp =>
+        {
+            var db = sp.GetRequiredService<HeistLog.Infrastructure.Data.AppDbContext>();
+            var svc = new FactionService(db);
+            svc.SetContentRootPath(env.ContentRootPath);
+            return svc;
+        });
         services.AddSingleton<ISchemaParser, SchemaParser>();
         services.AddSingleton<IFieldPathResolver, FieldPathResolver>();
         services.AddScoped<ITemplateService, TemplateService>();
