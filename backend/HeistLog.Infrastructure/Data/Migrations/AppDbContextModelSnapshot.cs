@@ -169,6 +169,12 @@ namespace HeistLog.Infrastructure.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<double?>("CrewMapX")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("CrewMapY")
+                        .HasColumnType("double precision");
+
                     b.Property<string>("Description")
                         .HasColumnType("text");
 
@@ -692,6 +698,12 @@ namespace HeistLog.Infrastructure.Data.Migrations
 
                     b.Property<int>("CrewStatus")
                         .HasColumnType("integer");
+
+                    b.Property<double?>("MapX")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("MapY")
+                        .HasColumnType("double precision");
 
                     b.HasDiscriminator().HasValue("Faction");
                 });

@@ -296,14 +296,20 @@ public class FactionService(AppDbContext db, ISheetService sheets) : IFactionSer
         var visible = await Factions(gameId)
             .Where(f => isGm || !f.IsHiddenFromPlayers)
             .OrderBy(f => f.Name)
-            .Select(f => new { f.Id, f.Name, f.ImagePath, f.IsHiddenFromPlayers, f.CrewStatus })
+            .Select(f => new { f.Id, f.Name, f.ImagePath, f.IsHiddenFromPlayers, f.CrewStatus, f.MapX, f.MapY })
             .ToListAsync();
         var ids = visible.Select(f => f.Id).ToHashSet();
 
-        var nodes = new List<FactionGraphNodeDto> { new("crew", "Crew", null, IsCrew: true, IsHidden: false) };
+        var crewPos = await db.Games.Where(g => g.Id == gameId)
+            .Select(g => new { g.CrewMapX, g.CrewMapY })
+            .FirstAsync();
+        var nodes = new List<FactionGraphNodeDto>
+        {
+            new("crew", "Crew", null, IsCrew: true, IsHidden: false, crewPos.CrewMapX, crewPos.CrewMapY),
+        };
         nodes.AddRange(visible.Select(f => new FactionGraphNodeDto(
             f.Id.ToString(), f.Name, f.ImagePath != null ? "/" + f.ImagePath : null,
-            IsCrew: false, IsHidden: isGm && f.IsHiddenFromPlayers)));
+            IsCrew: false, IsHidden: isGm && f.IsHiddenFromPlayers, f.MapX, f.MapY)));
 
         var relations = await db.FactionRelationships
             .Where(r => r.GameId == gameId)
@@ -316,6 +322,30 @@ public class FactionService(AppDbContext db, ISheetService sheets) : IFactionSer
                 .Select(f => new FactionGraphEdgeDto("crew", f.Id.ToString(), f.CrewStatus)))
             .ToList();
         return new FactionGraphDto(nodes, edges);
+    }
+
+    public async Task<FactionChange> SetMapPositionAsync(Guid gameId, string userId, string nodeId, double x, double y)
+    {
+        await EnsureGmAsync(gameId, userId);
+        if (!double.IsFinite(x) || !double.IsFinite(y))
+            throw new ArgumentException("Map position must be finite numbers.");
+
+        if (nodeId == "crew")
+        {
+            var game = await db.Games.FirstAsync(g => g.Id == gameId);
+            game.CrewMapX = x;
+            game.CrewMapY = y;
+            await db.SaveChangesAsync();
+            return new FactionChange(NotifyPlayers: true);
+        }
+
+        if (!Guid.TryParse(nodeId, out var factionId)) throw new KeyNotFoundException();
+        var f = await Factions(gameId).FirstOrDefaultAsync(x => x.Id == factionId)
+            ?? throw new KeyNotFoundException();
+        f.MapX = x;
+        f.MapY = y;
+        await db.SaveChangesAsync();
+        return new FactionChange(!f.IsHiddenFromPlayers);
     }
 
     // ── template ─────────────────────────────────────────────────────────────

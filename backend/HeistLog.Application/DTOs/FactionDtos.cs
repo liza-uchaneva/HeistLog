@@ -34,6 +34,7 @@ public record FactionTemplateDto(Guid TemplateId, string Name);
 
 // The relationships map: the crew node ("crew") plus one node per faction; edges are
 // faction→faction relationships and crew→faction statuses (0 is never an edge).
-public record FactionGraphNodeDto(string Id, string Name, string? ImageUrl, bool IsCrew, bool IsHidden);
+// X/Y: the GM-saved map position; null = not placed yet (the map lays it out).
+public record FactionGraphNodeDto(string Id, string Name, string? ImageUrl, bool IsCrew, bool IsHidden, double? X, double? Y);
 public record FactionGraphEdgeDto(string From, string To, int Value);
 public record FactionGraphDto(IReadOnlyList<FactionGraphNodeDto> Nodes, IReadOnlyList<FactionGraphEdgeDto> Edges);

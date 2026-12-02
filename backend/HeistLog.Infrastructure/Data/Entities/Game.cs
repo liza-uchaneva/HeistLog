@@ -15,6 +15,10 @@ public class Game
     public Guid? FactionTemplateId { get; set; }
     public SheetTemplate? FactionTemplate { get; set; }
 
+    // Where the GM placed the crew node on the relationships map; null = not placed yet.
+    public double? CrewMapX { get; set; }
+    public double? CrewMapY { get; set; }
+
     public ICollection<GameParticipant> Participants { get; set; } = new List<GameParticipant>();
     public ICollection<PlayerInvite> Invites { get; set; } = new List<PlayerInvite>();
     public ICollection<Clock> Clocks { get; set; } = new List<Clock>();

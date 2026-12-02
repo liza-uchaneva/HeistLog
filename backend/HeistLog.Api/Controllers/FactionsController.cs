@@ -12,6 +12,7 @@ namespace HeistLog.Api.Controllers;
 public record FactionRequest([MaxLength(200)] string Name, string? Description);
 public record StatusValueRequest(int Value);
 public record FactionTemplateRequest(Guid TemplateId);
+public record MapPositionRequest(string NodeId, double X, double Y);
 
 [ApiController]
 [Route("api/games/{gameId:guid}/factions")]
@@ -47,6 +48,15 @@ public class FactionsController(IFactionService factions, IHubContext<GameHub> h
     [HttpGet("graph")]
     public Task<IActionResult> Graph(Guid gameId) =>
         Run(async () => Ok(await factions.GetGraphAsync(gameId, UserId)));
+
+    [HttpPut("map-position")]
+    public Task<IActionResult> SetMapPosition(Guid gameId, [FromBody] MapPositionRequest request) =>
+        Run(async () =>
+        {
+            var change = await factions.SetMapPositionAsync(gameId, UserId, request.NodeId ?? "", request.X, request.Y);
+            await NotifyFactionsChangedAsync(gameId, change.NotifyPlayers);
+            return NoContent();
+        });
 
     [HttpGet("template")]
     public Task<IActionResult> GetTemplate(Guid gameId) =>

@@ -18,7 +18,7 @@ public class FactionGraphTests(RecordingHubFactory factory) : IClassFixture<Reco
         var (gm, _, gameId) = await SetupGameAsync(factory);
         var g = await GraphAsync(gm, gameId);
         g.Nodes.Should().ContainSingle();
-        g.Nodes[0].Should().Be(new FactionGraphNodeDto("crew", "Crew", null, true, false));
+        g.Nodes[0].Should().Be(new FactionGraphNodeDto("crew", "Crew", null, true, false, null, null));
         g.Edges.Should().BeEmpty();
     }
 

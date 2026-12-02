@@ -21,6 +21,8 @@ public interface IFactionService
     Task<FactionResult> AddMemberAsync(Guid gameId, Guid factionId, Guid personId, string userId);
     Task<FactionResult> RemoveMemberAsync(Guid gameId, Guid factionId, Guid personId, string userId);
     Task<FactionGraphDto> GetGraphAsync(Guid gameId, string userId);
+    // nodeId is "crew" or a faction id. GM only.
+    Task<FactionChange> SetMapPositionAsync(Guid gameId, string userId, string nodeId, double x, double y);
     Task<FactionTemplateDto?> GetTemplateAsync(Guid gameId, string userId);
     Task SetTemplateAsync(Guid gameId, string userId, Guid templateId);
     Task<FactionNoteDeleteResult> DeleteNoteAsync(Guid gameId, Guid factionId, Guid noteId, string userId);
