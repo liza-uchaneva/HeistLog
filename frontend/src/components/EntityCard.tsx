@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { PersonDto, PlaceDto, EntityNoteDto, ClockDto } from '../services/api'
 import { ClockFace } from './ClockFace'
 import { EntityImageModal } from './EntityImageModal'
+import { useConfirm } from '../hooks/useConfirm'
 import { EntityNotes } from './EntityNotes'
 import { LinkedClocksPanel } from './LinkedClocksPanel'
 import { FactionBadges } from './factions/FactionBadges'
@@ -39,6 +40,7 @@ export function EntityCard({
   const [editName, setEditName] = useState(entity.name)
   const [editDesc, setEditDesc] = useState(entity.description ?? '')
   const [showModal, setShowModal] = useState(false)
+  const { confirm, confirmDialog } = useConfirm()
 
   const canOpenModal = !!entity.imageUrl || isGm
 
@@ -152,7 +154,9 @@ export function EntityCard({
                   {isHidden ? 'Show' : 'Hide'}
                 </button>
                 <button
-                  onClick={() => { if (confirm(`Delete this ${entityType}?`)) onDelete() }}
+                  onClick={async () => {
+                    if (await confirm({ title: `Delete ${entity.name}?`, message: `This ${entityType} and its notes will be deleted. This can't be undone.` })) onDelete()
+                  }}
                   className="text-hl-text-2 hover:text-red-400 transition-colors cursor-pointer"
                 >
                   Delete
@@ -241,6 +245,7 @@ export function EntityCard({
           onClose={() => setShowModal(false)}
         />
       )}
+      {confirmDialog}
     </>
   )
 }

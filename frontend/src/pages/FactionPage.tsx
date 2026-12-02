@@ -11,6 +11,7 @@ import { sheetsApi, type SheetSchema } from '../services/sheets'
 import { SheetProvider } from '../context/SheetContext'
 import { SheetRenderer } from '../components/sheets/SheetRenderer'
 import { EntityImageModal } from '../components/EntityImageModal'
+import { useConfirm } from '../hooks/useConfirm'
 import { EntityNotes } from '../components/EntityNotes'
 import { LinkedClocksPanel } from '../components/LinkedClocksPanel'
 import { StatusBadge } from '../components/factions/StatusBadge'
@@ -56,6 +57,7 @@ export function FactionPage() {
   const [editName, setEditName] = useState('')
   const [editDesc, setEditDesc] = useState('')
   const [showImage, setShowImage] = useState(false)
+  const { confirm, confirmDialog } = useConfirm()
 
   // Refresh this page and the directory right away (other clients hear FactionsChanged).
   function refresh() {
@@ -146,7 +148,7 @@ export function FactionPage() {
               </button>
               <button
                 onClick={async () => {
-                  if (!confirm("Delete this faction? This can't be undone.")) return
+                  if (!(await confirm({ title: `Delete ${f.name}?`, message: "Its sheet, notes, members list and relationships will be deleted. This can't be undone." }))) return
                   await factionsApi.remove(gameId, f.id)
                   queryClient.invalidateQueries({ queryKey: factionKeys.list(gameId) })
                   navigate(backTo)
@@ -257,6 +259,7 @@ export function FactionPage() {
           onClose={() => setShowImage(false)}
         />
       )}
+      {confirmDialog}
     </div>
   )
 }

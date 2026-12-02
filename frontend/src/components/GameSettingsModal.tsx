@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react'
 import type { GameDetailDto } from '../services/api'
 import { api } from '../services/api'
+import { useConfirm } from '../hooks/useConfirm'
 
 function CopyableToken({ label, url }: { label: string; url: string }) {
   const [copied, setCopied] = useState(false)
@@ -65,6 +66,7 @@ export function GameSettingsModal({
   const [error, setError] = useState<string | null>(null)
   const [inviteToken, setInviteToken] = useState<string | null>(null)
   const [toolsWorking, setToolsWorking] = useState(false)
+  const { confirm, confirmDialog } = useConfirm()
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -92,7 +94,7 @@ export function GameSettingsModal({
   }
 
   async function handleRemovePlayer(userId: string, displayName: string) {
-    if (!window.confirm(`Remove ${displayName} from the game?`)) return
+    if (!(await confirm({ title: `Remove ${displayName}?`, message: "They'll lose access to this game.", confirmLabel: 'Remove' }))) return
     setWorking(true)
     setError(null)
     try {
@@ -106,7 +108,7 @@ export function GameSettingsModal({
   }
 
   async function handleDeleteGame() {
-    if (!window.confirm(`Delete "${game.name}"? All clocks, people, and places will be permanently deleted.`)) return
+    if (!(await confirm({ title: `Delete "${game.name}"?`, message: "Everything in this game will be permanently deleted: clocks, people, places, factions and sheets. This can't be undone.", confirmLabel: 'Delete game' }))) return
     setWorking(true)
     setError(null)
     try {
@@ -131,7 +133,7 @@ export function GameSettingsModal({
   }
 
   async function handleLeaveGame() {
-    if (!window.confirm(`Leave "${game.name}"?`)) return
+    if (!(await confirm({ title: `Leave "${game.name}"?`, message: "You'll need a new invite to rejoin.", confirmLabel: 'Leave' }))) return
     setWorking(true)
     setError(null)
     try {
@@ -290,6 +292,7 @@ export function GameSettingsModal({
           )}
         </div>
       </div>
+      {confirmDialog}
     </div>
   )
 }

@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { api } from '../services/api'
 import type { ClockDto, GameDetailDto } from '../services/api'
 import { ClockWidget } from './ClockWidget'
+import { useConfirm } from '../hooks/useConfirm'
 
 interface ClockListProps {
   gameId: string
@@ -37,6 +38,7 @@ export function ClockList({ gameId, clocks, isGm }: ClockListProps) {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [form, setForm] = useState<ClockFormState>(DEFAULT_FORM)
   const [filter, setFilter] = useState<'all' | 'global' | 'temporary'>('all')
+  const { confirm, confirmDialog } = useConfirm()
 
   function openCreate() {
     setEditingId(null)
@@ -101,7 +103,7 @@ export function ClockList({ gameId, clocks, isGm }: ClockListProps) {
   }
 
   async function handleDeleteTemporary() {
-    if (!confirm('Delete all temporary clocks? This cannot be undone.')) return
+    if (!(await confirm({ title: 'Clear temporary clocks?', message: "All temporary clocks will be deleted. This can't be undone.", confirmLabel: 'Clear' }))) return
     await api.deleteTemporaryClocks(gameId)
     queryClient.setQueryData<GameDetailDto>(gameQueryKey, (old) =>
       old ? { ...old, clocks: old.clocks.filter((c) => !c.isTemporary) } : old
@@ -203,6 +205,7 @@ export function ClockList({ gameId, clocks, isGm }: ClockListProps) {
           + Add clock
         </button>
       )}
+      {confirmDialog}
     </div>
   )
 }
