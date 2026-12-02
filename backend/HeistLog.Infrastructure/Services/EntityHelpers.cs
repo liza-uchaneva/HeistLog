@@ -36,6 +36,23 @@ internal static class EntityHelpers
             .ToList()
             .AsReadOnly();
 
+    // The one player filter for link lists. Needs self.OutgoingLinks (with To) and
+    // self.IncomingLinks (with From) loaded. A non-GM never sees a hidden link or a link whose
+    // other end is hidden. Oldest first.
+    public static IReadOnlyList<EntityLinkDto> MapLinks(GameEntity self, bool isGm)
+    {
+        var outgoing = self.OutgoingLinks.Select(l => (Link: l, Other: l.To, Direction: "out"));
+        var incoming = self.IncomingLinks.Select(l => (Link: l, Other: l.From, Direction: "in"));
+        return outgoing.Concat(incoming)
+            .Where(x => isGm || (!x.Link.IsHiddenFromPlayers && !x.Other.IsHiddenFromPlayers && !self.IsHiddenFromPlayers))
+            .OrderBy(x => x.Link.CreatedAt).ThenBy(x => x.Link.Id)
+            .Select(x => new EntityLinkDto(
+                x.Link.Id, x.Other.Id, x.Other is Person ? "person" : "faction", x.Other.Name,
+                x.Other.IsHiddenFromPlayers, x.Direction, x.Link.Label, x.Link.Color,
+                x.Link.IsMutual, x.Link.IsHiddenFromPlayers))
+            .ToList();
+    }
+
     public static string? ImageUrl(GameEntity e) => e.ImagePath != null ? $"/{e.ImagePath}" : null;
 
     // Writes uploads/<gameId>/<entityId><ext>, saves the new path, then removes an old file

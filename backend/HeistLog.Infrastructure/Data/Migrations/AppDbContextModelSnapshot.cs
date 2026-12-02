@@ -72,6 +72,56 @@ namespace HeistLog.Infrastructure.Data.Migrations
                     b.ToTable("EntityClockLinks");
                 });
 
+            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.EntityLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("FromEntityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("GameId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsHiddenFromPlayers")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsMutual")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("ToEntityId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FromEntityId");
+
+                    b.HasIndex("GameId");
+
+                    b.HasIndex("ToEntityId");
+
+                    b.ToTable("EntityLinks", t =>
+                        {
+                            t.HasCheckConstraint("CK_EntityLinks_Color", "\"Color\" IN ('red','amber','green','blue','purple','grey')");
+
+                            t.HasCheckConstraint("CK_EntityLinks_NotSelf", "\"FromEntityId\" <> \"ToEntityId\"");
+                        });
+                });
+
             modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.EntityNote", b =>
                 {
                     b.Property<Guid>("Id")
@@ -103,56 +153,6 @@ namespace HeistLog.Infrastructure.Data.Migrations
                     b.HasIndex("EntityId");
 
                     b.ToTable("EntityNotes");
-                });
-
-            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.FactionLink", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("Color")
-                        .IsRequired()
-                        .HasMaxLength(10)
-                        .HasColumnType("character varying(10)");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid>("FromFactionId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("GameId")
-                        .HasColumnType("uuid");
-
-                    b.Property<bool>("IsHiddenFromPlayers")
-                        .HasColumnType("boolean");
-
-                    b.Property<bool>("IsMutual")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("Label")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.Property<Guid>("ToFactionId")
-                        .HasColumnType("uuid");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("FromFactionId");
-
-                    b.HasIndex("GameId");
-
-                    b.HasIndex("ToFactionId");
-
-                    b.ToTable("FactionLinks", t =>
-                        {
-                            t.HasCheckConstraint("CK_FactionLinks_Color", "\"Color\" IN ('red','amber','green','blue','purple','grey')");
-
-                            t.HasCheckConstraint("CK_FactionLinks_NotSelf", "\"FromFactionId\" <> \"ToFactionId\"");
-                        });
                 });
 
             modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.FactionMember", b =>
@@ -772,6 +772,25 @@ namespace HeistLog.Infrastructure.Data.Migrations
                     b.Navigation("Entity");
                 });
 
+            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.EntityLink", b =>
+                {
+                    b.HasOne("HeistLog.Infrastructure.Data.Entities.GameEntity", "From")
+                        .WithMany("OutgoingLinks")
+                        .HasForeignKey("FromEntityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("HeistLog.Infrastructure.Data.Entities.GameEntity", "To")
+                        .WithMany("IncomingLinks")
+                        .HasForeignKey("ToEntityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("From");
+
+                    b.Navigation("To");
+                });
+
             modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.EntityNote", b =>
                 {
                     b.HasOne("HeistLog.Infrastructure.Identity.ApplicationUser", "Author")
@@ -789,25 +808,6 @@ namespace HeistLog.Infrastructure.Data.Migrations
                     b.Navigation("Author");
 
                     b.Navigation("Entity");
-                });
-
-            modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.FactionLink", b =>
-                {
-                    b.HasOne("HeistLog.Infrastructure.Data.Entities.Faction", "From")
-                        .WithMany("OutgoingLinks")
-                        .HasForeignKey("FromFactionId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("HeistLog.Infrastructure.Data.Entities.Faction", "To")
-                        .WithMany("IncomingLinks")
-                        .HasForeignKey("ToFactionId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("From");
-
-                    b.Navigation("To");
                 });
 
             modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.FactionMember", b =>
@@ -1044,7 +1044,11 @@ namespace HeistLog.Infrastructure.Data.Migrations
                 {
                     b.Navigation("ClockLinks");
 
+                    b.Navigation("IncomingLinks");
+
                     b.Navigation("Notes");
+
+                    b.Navigation("OutgoingLinks");
                 });
 
             modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.SheetInstance", b =>
@@ -1056,11 +1060,7 @@ namespace HeistLog.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.Faction", b =>
                 {
-                    b.Navigation("IncomingLinks");
-
                     b.Navigation("Members");
-
-                    b.Navigation("OutgoingLinks");
                 });
 
             modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.Person", b =>

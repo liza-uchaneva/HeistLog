@@ -34,7 +34,11 @@ public class EntityService(AppDbContext db) : IEntityService
             .FirstOrDefaultAsync(e => e.Id == entityId && e.GameId == gameId)
             ?? throw new KeyNotFoundException($"Entity {entityId} not in game {gameId}");
         if (entity is Person person)
+        {
             await db.Entry(person).Collection(x => x.Memberships).Query().Include(m => m.Faction).LoadAsync();
+            await db.Entry(person).Collection(x => x.OutgoingLinks).Query().Include(l => l.To).LoadAsync();
+            await db.Entry(person).Collection(x => x.IncomingLinks).Query().Include(l => l.From).LoadAsync();
+        }
         return entity;
     }
 
@@ -50,7 +54,8 @@ public class EntityService(AppDbContext db) : IEntityService
         e.IsHiddenFromPlayers,
         FilterNotes(e.Notes, userId, isGm),
         MapClocks(e.ClockLinks, isGm),
-        FactionBadges((Person)e, isGm));
+        FactionBadges((Person)e, isGm),
+        EntityHelpers.MapLinks(e, isGm));
 
     // Badges for the factions a person belongs to; a non-GM never sees a hidden faction's badge
     // or a hidden membership.
@@ -89,6 +94,9 @@ public class EntityService(AppDbContext db) : IEntityService
             .Include(e => e.Memberships).ThenInclude(m => m.Faction)
             .Include(e => e.Notes).ThenInclude(n => n.Author)
             .Include(e => e.ClockLinks).ThenInclude(cl => cl.Clock)
+            .Include(e => e.OutgoingLinks).ThenInclude(l => l.To)
+            .Include(e => e.IncomingLinks).ThenInclude(l => l.From)
+            .AsSplitQuery()
             .AsQueryable();
 
         if (!isGm) query = query.Where(e => !e.IsHiddenFromPlayers);

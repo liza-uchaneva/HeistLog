@@ -5,28 +5,33 @@ using HeistLog.Application.DTOs;
 using HeistLog.Tests.Infrastructure;
 using static HeistLog.Tests.Factions.FactionTestKit;
 
-namespace HeistLog.Tests.Factions;
+namespace HeistLog.Tests.Links;
 
-public class FactionLinkTests(RecordingHubFactory factory) : IClassFixture<RecordingHubFactory>
+public class EntityLinkTests(RecordingHubFactory factory) : IClassFixture<RecordingHubFactory>
 {
+    internal static string LinksUrl(Guid gameId, string rest = "") => $"/api/games/{gameId}/links{rest}";
+
+    private static async Task<List<PersonDto>> PeopleAsync(HttpClient c, Guid gameId) =>
+        (await c.GetFromJsonAsync<List<PersonDto>>($"/api/games/{gameId}/people"))!;
+
     private static object Body(Guid from, Guid to, string label, string color, bool mutual, bool hidden) =>
-        new { fromFactionId = from, toFactionId = to, label, color, isMutual = mutual, isHiddenFromPlayers = hidden };
+        new { fromId = from, toId = to, label, color, isMutual = mutual, isHiddenFromPlayers = hidden };
 
     internal static Task<HttpResponseMessage> CreateLink(HttpClient c, Guid gameId, Guid from, Guid to,
         string label = "owes money to", string color = "red", bool mutual = false, bool hidden = false) =>
-        c.PostAsJsonAsync(Url(gameId, "/links"), Body(from, to, label, color, mutual, hidden));
+        c.PostAsJsonAsync(LinksUrl(gameId), Body(from, to, label, color, mutual, hidden));
 
     internal static async Task<Guid> CreateLinkIdAsync(HttpClient c, Guid gameId, Guid from, Guid to,
         string label = "owes money to", string color = "red", bool mutual = false, bool hidden = false)
     {
         var resp = await CreateLink(c, gameId, from, to, label, color, mutual, hidden);
         resp.EnsureSuccessStatusCode();
-        return (await resp.Content.ReadFromJsonAsync<FactionLinkCreated>())!.Id;
+        return (await resp.Content.ReadFromJsonAsync<EntityLinkCreated>())!.Id;
     }
 
     private static Task<HttpResponseMessage> UpdateLink(HttpClient c, Guid gameId, Guid linkId, Guid from, Guid to,
         string label = "owes money to", string color = "red", bool mutual = false, bool hidden = false) =>
-        c.PutAsJsonAsync(Url(gameId, $"/links/{linkId}"), Body(from, to, label, color, mutual, hidden));
+        c.PutAsJsonAsync(LinksUrl(gameId, $"/{linkId}"), Body(from, to, label, color, mutual, hidden));
 
     private static async Task<FactionGraphDto> GraphAsync(HttpClient c, Guid gameId) =>
         (await c.GetFromJsonAsync<FactionGraphDto>(Url(gameId, "/graph")))!;
@@ -41,14 +46,14 @@ public class FactionLinkTests(RecordingHubFactory factory) : IClassFixture<Recor
 
         var aLink = (await GetAsync(gm, gameId, a.Id)).Links.Should().ContainSingle().Subject;
         aLink.Direction.Should().Be("out");
-        aLink.OtherFactionId.Should().Be(b.Id);
+        aLink.OtherId.Should().Be(b.Id);
         aLink.OtherName.Should().Be("B");
         aLink.Label.Should().Be("owes money to");
         aLink.Color.Should().Be("red");
 
         var bLink = (await GetAsync(gm, gameId, b.Id)).Links.Should().ContainSingle().Subject;
         bLink.Direction.Should().Be("in");
-        bLink.OtherFactionId.Should().Be(a.Id);
+        bLink.OtherId.Should().Be(a.Id);
     }
 
     [Fact]
@@ -124,15 +129,6 @@ public class FactionLinkTests(RecordingHubFactory factory) : IClassFixture<Recor
     }
 
     [Fact]
-    public async Task CreateLink_PersonIdAsTarget_404()
-    {
-        var (gm, _, gameId) = await SetupGameAsync(factory);
-        var a = await CreateAsync(gm, gameId, "A");
-        var person = await CreatePersonAsync(gm, gameId, "Rook");
-        (await CreateLink(gm, gameId, a.Id, person)).StatusCode.Should().Be(HttpStatusCode.NotFound);
-    }
-
-    [Fact]
     public async Task CreateLink_AsPlayer_403()
     {
         var (gm, player, gameId) = await SetupGameAsync(factory);
@@ -158,7 +154,7 @@ public class FactionLinkTests(RecordingHubFactory factory) : IClassFixture<Recor
         var a = await CreateAsync(gm, gameId, "A");
         var b = await CreateAsync(gm, gameId, "B");
         var id = await CreateLinkIdAsync(gm, gameId, a.Id, b.Id);
-        (await player.DeleteAsync(Url(gameId, $"/links/{id}"))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await player.DeleteAsync(LinksUrl(gameId, $"/{id}"))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -191,7 +187,7 @@ public class FactionLinkTests(RecordingHubFactory factory) : IClassFixture<Recor
         var c = await CreateAsync(gm, gameId, "C");
         var d = await CreateAsync(gm, gameId, "D");
         (await UpdateLink(gm, gameId, id, c.Id, d.Id, "x")).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await gm.DeleteAsync(Url(gameId, $"/links/{id}"))).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await gm.DeleteAsync(LinksUrl(gameId, $"/{id}"))).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await GetAsync(gm2, game2, a.Id)).Links.Single().Label.Should().Be("owes money to");
     }
 
@@ -202,7 +198,7 @@ public class FactionLinkTests(RecordingHubFactory factory) : IClassFixture<Recor
         var a = await CreateAsync(gm, gameId, "A");
         var b = await CreateAsync(gm, gameId, "B");
         var id = await CreateLinkIdAsync(gm, gameId, a.Id, b.Id);
-        (await gm.DeleteAsync(Url(gameId, $"/links/{id}"))).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await gm.DeleteAsync(LinksUrl(gameId, $"/{id}"))).StatusCode.Should().Be(HttpStatusCode.NoContent);
         (await GetAsync(gm, gameId, a.Id)).Links.Should().BeEmpty();
     }
 
@@ -210,7 +206,7 @@ public class FactionLinkTests(RecordingHubFactory factory) : IClassFixture<Recor
     public async Task DeleteLink_UnknownId_404()
     {
         var (gm, _, gameId) = await SetupGameAsync(factory);
-        (await gm.DeleteAsync(Url(gameId, $"/links/{Guid.NewGuid()}"))).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await gm.DeleteAsync(LinksUrl(gameId, $"/{Guid.NewGuid()}"))).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -318,5 +314,122 @@ public class FactionLinkTests(RecordingHubFactory factory) : IClassFixture<Recor
         await CreateLinkIdAsync(gm, gameId, b.Id, a.Id);
         (await gm.DeleteAsync(Url(gameId, $"/{a.Id}"))).StatusCode.Should().Be(HttpStatusCode.NoContent);
         (await GetAsync(gm, gameId, b.Id)).Links.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CreateLink_PersonToPerson_ShowsOnBothCards()
+    {
+        var (gm, _, gameId) = await SetupGameAsync(factory);
+        var rook = await CreatePersonAsync(gm, gameId, "Rook");
+        var lyssa = await CreatePersonAsync(gm, gameId, "Lyssa");
+        await CreateLinkIdAsync(gm, gameId, rook, lyssa, "owes a debt to");
+
+        var people = await PeopleAsync(gm, gameId);
+        var r = people.Single(p => p.Id == rook).Links.Should().ContainSingle().Subject;
+        r.Direction.Should().Be("out");
+        r.OtherKind.Should().Be("person");
+        r.OtherId.Should().Be(lyssa);
+        r.OtherName.Should().Be("Lyssa");
+        var l = people.Single(p => p.Id == lyssa).Links.Should().ContainSingle().Subject;
+        l.Direction.Should().Be("in");
+        l.OtherId.Should().Be(rook);
+    }
+
+    [Fact]
+    public async Task CreateLink_PersonToFaction_ShowsOnCardAndPage()
+    {
+        var (gm, _, gameId) = await SetupGameAsync(factory);
+        var rook = await CreatePersonAsync(gm, gameId, "Rook");
+        var blue = await CreateAsync(gm, gameId, "Bluecoats");
+        await CreateLinkIdAsync(gm, gameId, rook, blue.Id, "bribes");
+
+        var card = (await PeopleAsync(gm, gameId)).Single(p => p.Id == rook).Links.Single();
+        card.OtherKind.Should().Be("faction");
+        card.OtherName.Should().Be("Bluecoats");
+        var page = (await GetAsync(gm, gameId, blue.Id)).Links.Single();
+        page.Direction.Should().Be("in");
+        page.OtherKind.Should().Be("person");
+        page.OtherName.Should().Be("Rook");
+    }
+
+    [Fact]
+    public async Task CreateLink_PlaceEnd_400()
+    {
+        var (gm, _, gameId) = await SetupGameAsync(factory);
+        var rook = await CreatePersonAsync(gm, gameId, "Rook");
+        var place = (await (await gm.PostAsJsonAsync($"/api/games/{gameId}/places", new { name = "Docks", description = (string?)null }))
+            .Content.ReadFromJsonAsync<PlaceDto>())!;
+        (await CreateLink(gm, gameId, rook, place.Id)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await CreateLink(gm, gameId, place.Id, rook)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task CreateLink_OtherGamePerson_404()
+    {
+        var (gm, _, gameId) = await SetupGameAsync(factory);
+        var (gm2, _, game2) = await SetupGameAsync(factory);
+        var rook = await CreatePersonAsync(gm, gameId, "Rook");
+        var foreign = await CreatePersonAsync(gm2, game2, "Foreign");
+        (await CreateLink(gm, gameId, rook, foreign)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task Link_ToHiddenPerson_InvisibleToPlayer()
+    {
+        var (gm, player, gameId) = await SetupGameAsync(factory);
+        var blue = await CreateAsync(gm, gameId, "Bluecoats");
+        var rook = await CreatePersonAsync(gm, gameId, "Rook");
+        await CreateLinkIdAsync(gm, gameId, blue.Id, rook);
+        (await gm.PatchAsJsonAsync($"/api/games/{gameId}/people/{rook}/visibility", new { isHiddenFromPlayers = true }))
+            .EnsureSuccessStatusCode();
+
+        (await GetAsync(player, gameId, blue.Id)).Links.Should().BeEmpty();
+        (await GraphAsync(player, gameId)).Edges.Should().NotContain(e => e.Kind == "link");
+        (await GetAsync(gm, gameId, blue.Id)).Links.Single().OtherIsHidden.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task PersonPlayerView_OmitsHiddenLinks()
+    {
+        var (gm, player, gameId) = await SetupGameAsync(factory);
+        var rook = await CreatePersonAsync(gm, gameId, "Rook");
+        var lyssa = await CreatePersonAsync(gm, gameId, "Lyssa");
+        await CreateLinkIdAsync(gm, gameId, rook, lyssa, "secret", hidden: true);
+        await CreateLinkIdAsync(gm, gameId, rook, lyssa, "public");
+
+        (await PeopleAsync(player, gameId)).Single(p => p.Id == rook).Links.Should().ContainSingle()
+            .Which.Label.Should().Be("public");
+
+        var since = factory.Hub.Sends.Count;
+        (await gm.PatchAsJsonAsync($"/api/games/{gameId}/people/{rook}", new { name = "Rook II", description = (string?)null }))
+            .EnsureSuccessStatusCode();
+        var payloads = factory.Hub.Sends.Skip(since)
+            .Where(s => s.Target == $"group:game:{gameId}:players" && s.Method == "PersonUpdated")
+            .Select(s => (PersonDto)s.Args[0]!).ToList();
+        payloads.Should().NotBeEmpty();
+        payloads.Should().OnlyContain(p => p.Links.Count == 1 && p.Links[0].Label == "public");
+    }
+
+    [Fact]
+    public async Task DeletePerson_RemovesTheirLinks()
+    {
+        var (gm, _, gameId) = await SetupGameAsync(factory);
+        var rook = await CreatePersonAsync(gm, gameId, "Rook");
+        var blue = await CreateAsync(gm, gameId, "Bluecoats");
+        await CreateLinkIdAsync(gm, gameId, rook, blue.Id);
+        (await gm.DeleteAsync($"/api/games/{gameId}/people/{rook}")).EnsureSuccessStatusCode();
+        (await GetAsync(gm, gameId, blue.Id)).Links.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task LinkHiddenPerson_NotifiesGmOnly()
+    {
+        var (gm, _, gameId) = await SetupGameAsync(factory);
+        var rook = await CreatePersonAsync(gm, gameId, "Rook", hidden: true);
+        var lyssa = await CreatePersonAsync(gm, gameId, "Lyssa");
+        var since = factory.Hub.Sends.Count;
+        await CreateLinkIdAsync(gm, gameId, rook, lyssa);
+        Sent(factory.Hub, since, gameId, "gm", "FactionsChanged").Should().BeTrue();
+        Sent(factory.Hub, since, gameId, "players", "FactionsChanged").Should().BeFalse();
     }
 }

@@ -28,7 +28,7 @@ public class FactionGraphTests(RecordingHubFactory factory) : IClassFixture<Reco
         var (gm, _, gameId) = await SetupGameAsync(factory);
         var a = await CreateAsync(gm, gameId, "A");
         var b = await CreateAsync(gm, gameId, "B");
-        var linkId = await FactionLinkTests.CreateLinkIdAsync(gm, gameId, a.Id, b.Id, "owes money to", "red", mutual: true);
+        var linkId = await HeistLog.Tests.Links.EntityLinkTests.CreateLinkIdAsync(gm, gameId, a.Id, b.Id, "owes money to", "red", mutual: true);
         (await gm.PutAsJsonAsync(Url(gameId, $"/{a.Id}/crew-status"), new { value = 2 })).EnsureSuccessStatusCode();
 
         var g = await GraphAsync(gm, gameId);
@@ -46,8 +46,8 @@ public class FactionGraphTests(RecordingHubFactory factory) : IClassFixture<Reco
         var (gm, player, gameId) = await SetupGameAsync(factory);
         var a = await CreateAsync(gm, gameId, "A");
         var b = await CreateAsync(gm, gameId, "B", hidden: true);
-        await FactionLinkTests.CreateLinkIdAsync(gm, gameId, a.Id, b.Id, "one");
-        await FactionLinkTests.CreateLinkIdAsync(gm, gameId, b.Id, a.Id, "two");
+        await HeistLog.Tests.Links.EntityLinkTests.CreateLinkIdAsync(gm, gameId, a.Id, b.Id, "one");
+        await HeistLog.Tests.Links.EntityLinkTests.CreateLinkIdAsync(gm, gameId, b.Id, a.Id, "two");
         (await gm.PutAsJsonAsync(Url(gameId, $"/{b.Id}/crew-status"), new { value = -3 })).EnsureSuccessStatusCode();
 
         var g = await GraphAsync(player, gameId);

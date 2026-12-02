@@ -216,8 +216,8 @@ public class FactionSheetTests(RecordingHubFactory factory) : IClassFixture<Reco
         (await SetTemplate(gm, gameId, await UploadAsync(gm, FactionYaml))).EnsureSuccessStatusCode();
         var a = await CreateAsync(gm, gameId, "A");
         var b = await CreateAsync(gm, gameId, "B");
-        await FactionLinkTests.CreateLinkIdAsync(gm, gameId, a.Id, b.Id, "one");
-        await FactionLinkTests.CreateLinkIdAsync(gm, gameId, b.Id, a.Id, "two");
+        await HeistLog.Tests.Links.EntityLinkTests.CreateLinkIdAsync(gm, gameId, a.Id, b.Id, "one");
+        await HeistLog.Tests.Links.EntityLinkTests.CreateLinkIdAsync(gm, gameId, b.Id, a.Id, "two");
         var rook = await CreatePersonAsync(gm, gameId, "Rook");
         (await gm.PostAsync(Url(gameId, $"/{a.Id}/members/{rook}"), null)).EnsureSuccessStatusCode();
         var sheetId = (await GetAsync(gm, gameId, a.Id)).SheetId!.Value;

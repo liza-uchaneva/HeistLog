@@ -8,6 +8,7 @@ public record PersonDto(
     bool IsHiddenFromPlayers,
     IReadOnlyList<EntityNoteDto> Notes,
     IReadOnlyList<LinkedClockDto> LinkedClocks,
-    IReadOnlyList<FactionBadgeDto> Factions);
+    IReadOnlyList<FactionBadgeDto> Factions,
+    IReadOnlyList<EntityLinkDto> Links);
 
 public record PersonVisibilityResult(PersonDto Person, bool WasHidden);

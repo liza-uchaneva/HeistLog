@@ -17,7 +17,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<EntityNote> EntityNotes { get; set; } = null!;
     public DbSet<EntityClockLink> EntityClockLinks { get; set; } = null!;
     public DbSet<FactionMember> FactionMembers { get; set; } = null!;
-    public DbSet<FactionLink> FactionLinks { get; set; } = null!;
+    public DbSet<EntityLink> EntityLinks { get; set; } = null!;
     public DbSet<SheetTemplate> SheetTemplates { get; set; } = null!;
     public DbSet<SheetInstance> SheetInstances { get; set; } = null!;
     public DbSet<SheetValue> SheetValues { get; set; } = null!;
@@ -70,19 +70,19 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
                 .HasForeignKey(m => m.PersonId).OnDelete(DeleteBehavior.Cascade);
         });
 
-        builder.Entity<FactionLink>(entity =>
+        builder.Entity<EntityLink>(entity =>
         {
-            entity.HasOne(l => l.From).WithMany(f => f.OutgoingLinks)
-                .HasForeignKey(l => l.FromFactionId).OnDelete(DeleteBehavior.Cascade);
-            entity.HasOne(l => l.To).WithMany(f => f.IncomingLinks)
-                .HasForeignKey(l => l.ToFactionId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(l => l.From).WithMany(e => e.OutgoingLinks)
+                .HasForeignKey(l => l.FromEntityId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(l => l.To).WithMany(e => e.IncomingLinks)
+                .HasForeignKey(l => l.ToEntityId).OnDelete(DeleteBehavior.Cascade);
             entity.Property(l => l.Label).HasMaxLength(100);
             entity.Property(l => l.Color).HasMaxLength(10);
             entity.HasIndex(l => l.GameId);
             entity.ToTable(t =>
             {
-                t.HasCheckConstraint("CK_FactionLinks_NotSelf", "\"FromFactionId\" <> \"ToFactionId\"");
-                t.HasCheckConstraint("CK_FactionLinks_Color",
+                t.HasCheckConstraint("CK_EntityLinks_NotSelf", "\"FromEntityId\" <> \"ToEntityId\"");
+                t.HasCheckConstraint("CK_EntityLinks_Color",
                     "\"Color\" IN ('red','amber','green','blue','purple','grey')");
             });
         });

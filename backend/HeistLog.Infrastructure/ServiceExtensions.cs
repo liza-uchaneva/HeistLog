@@ -29,6 +29,7 @@ public static class ServiceExtensions
             svc.SetContentRootPath(env.ContentRootPath);
             return svc;
         });
+        services.AddScoped<IEntityLinkService, EntityLinkService>();
         services.AddSingleton<ISchemaParser, SchemaParser>();
         services.AddSingleton<IFieldPathResolver, FieldPathResolver>();
         services.AddScoped<ITemplateService, TemplateService>();

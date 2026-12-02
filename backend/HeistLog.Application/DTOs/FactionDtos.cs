@@ -7,22 +7,6 @@ public record FactionSummaryDto(
 // IsHiddenFromPlayers: the person is hidden. IsMembershipHidden: only this membership is.
 public record FactionMemberDto(Guid PersonId, string Name, string? ImageUrl, bool IsHiddenFromPlayers, bool IsMembershipHidden);
 
-public static class FactionLinkColors
-{
-    public static readonly string[] All = ["red", "amber", "green", "blue", "purple", "grey"];
-}
-
-// One link on a faction's page. Direction is relative to that faction:
-// "out" (this → other) or "in" (other → this).
-public record FactionLinkDto(
-    Guid Id, Guid OtherFactionId, string OtherName, bool OtherIsHidden,
-    string Direction, string Label, string Color, bool IsMutual, bool IsHiddenFromPlayers);
-
-public record FactionLinkInput(
-    Guid FromFactionId, Guid ToFactionId, string Label, string Color, bool IsMutual, bool IsHiddenFromPlayers);
-public record FactionLinkCreated(Guid Id);
-// NotifyPlayers: the link was player-visible before or after the change.
-public record FactionLinkResult(Guid LinkId, bool NotifyPlayers);
 
 public record FactionDto(
     Guid Id, string Name, string? Description, string? ImageUrl,
@@ -30,7 +14,7 @@ public record FactionDto(
     IReadOnlyList<EntityNoteDto> Notes,
     IReadOnlyList<LinkedClockDto> LinkedClocks,
     IReadOnlyList<FactionMemberDto> Members,
-    IReadOnlyList<FactionLinkDto> Links,
+    IReadOnlyList<EntityLinkDto> Links,
     Guid? SheetId);
 
 // NotifyPlayers: whether the change touches anything players can see, so the

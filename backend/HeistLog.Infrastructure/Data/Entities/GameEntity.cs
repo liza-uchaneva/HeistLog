@@ -16,4 +16,7 @@ public abstract class GameEntity
     public ApplicationUser CreatedBy { get; set; } = null!;
     public ICollection<EntityNote> Notes { get; set; } = new List<EntityNote>();
     public ICollection<EntityClockLink> ClockLinks { get; set; } = new List<EntityClockLink>();
+    // Links to/from other people and factions (never set on places).
+    public List<EntityLink> OutgoingLinks { get; set; } = [];
+    public List<EntityLink> IncomingLinks { get; set; } = [];
 }
