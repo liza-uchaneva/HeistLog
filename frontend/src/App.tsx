@@ -43,6 +43,7 @@ function AppRoutes() {
           <Route path="/game/:id/crew" element={<GamePage section="crew" />} />
           <Route path="/game/:id/characters" element={<GamePage section="characters" />} />
           <Route path="/game/:id/sheets/:sheetId" element={<GamePage section="sheet" />} />
+          <Route path="/game/:id/factions/:factionId" element={<GamePage section="faction" />} />
           <Route path="/game-ended" element={<GameEndedPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
