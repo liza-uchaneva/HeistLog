@@ -4,6 +4,7 @@ import { api } from '../../services/api'
 import type { GameDetailDto, PersonDto, PlaceDto } from '../../services/api'
 import { ClockList } from '../ClockList'
 import { EntityList } from '../EntityList'
+import { FactionDirectory } from '../factions/FactionDirectory'
 
 type Tab = 'clocks' | 'people' | 'places' | 'factions'
 const TABS: Tab[] = ['clocks', 'people', 'places', 'factions']
@@ -98,6 +99,9 @@ export function GameSection({ game, gameId, isGm, currentUserId, gmUserId }: Gam
             queryClient.setQueryData<PlaceDto[]>(['places', gameId], updated as PlaceDto[])
           }
         />
+      )}
+      {activeTab === 'factions' && (
+        <FactionDirectory gameId={gameId} isGm={isGm} availableClocks={game.clocks} />
       )}
     </>
   )
