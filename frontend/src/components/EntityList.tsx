@@ -1,6 +1,6 @@
 // frontend/src/components/EntityList.tsx
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../services/api'
 import type { PersonDto, PlaceDto, ClockDto, EntityNoteDto } from '../services/api'
@@ -63,6 +63,8 @@ export function EntityList({
   // People: ?person=<id> (from a link or the map) opens that card expanded and scrolls to it.
   const [searchParams] = useSearchParams()
   const focusedId = entityType === 'person' ? searchParams.get('person') : null
+  // Each navigation has its own key, so clicking the same person again re-opens their card.
+  const { key: navKey } = useLocation()
 
   // People: link targets for the GM's Links form, and refreshing after a link change.
   const queryClient = useQueryClient()
@@ -344,10 +346,10 @@ export function EntityList({
       <div className="flex flex-col gap-2">
         {entities.map(entity => {
           const focused = entity.id === focusedId
-          // A focused card gets its own key, so focusing it again while on this tab remounts it expanded.
+          // A focused card is keyed by the navigation, so every click on it remounts it expanded.
           return (
             <EntityCard
-              key={focused ? `${entity.id}:focused` : entity.id}
+              key={focused ? `${entity.id}:${navKey}` : entity.id}
               {...makeCardProps(entity)}
               linksSection={linksSectionFor(entity)}
               focused={focused}

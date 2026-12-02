@@ -29,6 +29,7 @@ export function GameSection({ game, gameId, isGm, currentUserId, gmUserId }: Gam
       const next = new URLSearchParams(prev)
       next.set('tab', tab)
       if (tab !== 'factions') next.delete('view')
+      next.delete('person') // a focused card is a one-off, not sticky across tabs
       return next
     }, { replace: true })
   const queryClient = useQueryClient()

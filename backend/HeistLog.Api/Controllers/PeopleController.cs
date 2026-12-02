@@ -49,6 +49,15 @@ public class PeopleController(IEntityService entityService, IHubContext<GameHub>
         catch (UnauthorizedAccessException) { return Forbid(); }
     }
 
+    // A person's name, picture and existence also show on the relationships map, in faction member
+    // lists and in other cards' links, so clients refetch those too. Players only if they can see them.
+    private Task NotifyFactionsChangedAsync(Guid gameId, bool notifyPlayers) =>
+        notifyPlayers
+            ? Task.WhenAll(
+                hub.Clients.Group(GmGroup(gameId)).SendAsync("FactionsChanged"),
+                hub.Clients.Group(PlayersGroup(gameId)).SendAsync("FactionsChanged"))
+            : hub.Clients.Group(GmGroup(gameId)).SendAsync("FactionsChanged");
+
     [HttpPatch("{id:guid}")]
     public async Task<IActionResult> Update(Guid gameId, Guid id, [FromBody] UpdatePersonRequest request)
     {
@@ -63,6 +72,7 @@ public class PeopleController(IEntityService entityService, IHubContext<GameHub>
                 await Task.WhenAll(
                     hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PersonUpdated", await entityService.GetPersonPlayerViewAsync(gameId, dto.Id)));
             }
+            await NotifyFactionsChangedAsync(gameId, !dto.IsHiddenFromPlayers);
             return Ok(dto);
         }
         catch (UnauthorizedAccessException) { return Forbid(); }
@@ -81,6 +91,7 @@ public class PeopleController(IEntityService entityService, IHubContext<GameHub>
                 await Task.WhenAll(
                     hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PersonRemoved", id));
             }
+            await NotifyFactionsChangedAsync(gameId, wasVisible);
             return NoContent();
         }
         catch (UnauthorizedAccessException) { return Forbid(); }
@@ -136,6 +147,7 @@ public class PeopleController(IEntityService entityService, IHubContext<GameHub>
                 await Task.WhenAll(
                     hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PersonUpdated", await entityService.GetPersonPlayerViewAsync(gameId, dto.Id)));
             }
+            await NotifyFactionsChangedAsync(gameId, !dto.IsHiddenFromPlayers);
             return Ok(dto);
         }
         catch (UnauthorizedAccessException) { return Forbid(); }
@@ -154,6 +166,7 @@ public class PeopleController(IEntityService entityService, IHubContext<GameHub>
                 await Task.WhenAll(
                     hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PersonUpdated", await entityService.GetPersonPlayerViewAsync(gameId, dto.Id)));
             }
+            await NotifyFactionsChangedAsync(gameId, !dto.IsHiddenFromPlayers);
             return Ok(dto);
         }
         catch (UnauthorizedAccessException) { return Forbid(); }
