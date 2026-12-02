@@ -52,12 +52,12 @@ public class FactionService(AppDbContext db, ISheetService sheets) : IFactionSer
     // A non-GM never sees hidden people in a member list.
     private async Task<IReadOnlyList<FactionMemberDto>> MembersAsync(Guid factionId, bool isGm) =>
         await db.FactionMembers
-            .Where(m => m.FactionId == factionId && (isGm || !m.Person.IsHiddenFromPlayers))
+            .Where(m => m.FactionId == factionId && (isGm || (!m.IsHiddenFromPlayers && !m.Person.IsHiddenFromPlayers)))
             .OrderBy(m => m.Person.Name)
             .Select(m => new FactionMemberDto(
                 m.PersonId, m.Person.Name,
                 m.Person.ImagePath != null ? "/" + m.Person.ImagePath : null,
-                m.Person.IsHiddenFromPlayers))
+                m.Person.IsHiddenFromPlayers, m.IsHiddenFromPlayers))
             .ToListAsync();
 
     // Every link touching this faction, oldest first. A non-GM never sees a hidden link or a link
@@ -107,7 +107,7 @@ public class FactionService(AppDbContext db, ISheetService sheets) : IFactionSer
                 f.Id, f.Name, f.Description,
                 f.ImagePath != null ? "/" + f.ImagePath : null,
                 f.IsHiddenFromPlayers, f.CrewStatus,
-                f.Members.Count(m => isGm || !m.Person.IsHiddenFromPlayers)))
+                f.Members.Count(m => isGm || (!m.IsHiddenFromPlayers && !m.Person.IsHiddenFromPlayers))))
             .ToListAsync();
     }
 
@@ -430,6 +430,17 @@ public class FactionService(AppDbContext db, ISheetService sheets) : IFactionSer
         var member = await db.FactionMembers.FirstOrDefaultAsync(m => m.FactionId == factionId && m.PersonId == personId)
             ?? throw new KeyNotFoundException();
         db.FactionMembers.Remove(member);
+        await db.SaveChangesAsync();
+        return await GmResultAsync(gameId, factionId, userId, !f.IsHiddenFromPlayers);
+    }
+
+    public async Task<FactionResult> SetMemberHiddenAsync(Guid gameId, Guid factionId, Guid personId, string userId, bool isHidden)
+    {
+        await EnsureGmAsync(gameId, userId);
+        var f = await LoadAsync(gameId, factionId, isGm: true);
+        var member = await db.FactionMembers.FirstOrDefaultAsync(m => m.FactionId == factionId && m.PersonId == personId)
+            ?? throw new KeyNotFoundException();
+        member.IsHiddenFromPlayers = isHidden;
         await db.SaveChangesAsync();
         return await GmResultAsync(gameId, factionId, userId, !f.IsHiddenFromPlayers);
     }

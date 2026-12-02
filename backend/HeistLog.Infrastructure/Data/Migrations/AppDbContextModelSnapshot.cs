@@ -166,6 +166,9 @@ namespace HeistLog.Infrastructure.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("IsHiddenFromPlayers")
+                        .HasColumnType("boolean");
+
                     b.HasKey("FactionId", "PersonId");
 
                     b.HasIndex("PersonId");

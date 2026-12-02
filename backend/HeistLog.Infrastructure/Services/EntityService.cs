@@ -52,10 +52,11 @@ public class EntityService(AppDbContext db) : IEntityService
         MapClocks(e.ClockLinks, isGm),
         FactionBadges((Person)e, isGm));
 
-    // Badges for the factions a person belongs to; a non-GM never sees a hidden faction's badge.
+    // Badges for the factions a person belongs to; a non-GM never sees a hidden faction's badge
+    // or a hidden membership.
     private static IReadOnlyList<FactionBadgeDto> FactionBadges(Person p, bool isGm)
         => p.Memberships
-            .Where(m => isGm || !m.Faction.IsHiddenFromPlayers)
+            .Where(m => isGm || (!m.Faction.IsHiddenFromPlayers && !m.IsHiddenFromPlayers))
             .OrderBy(m => m.Faction.Name)
             .Select(m => new FactionBadgeDto(m.FactionId, m.Faction.Name, EntityHelpers.ImageUrl(m.Faction)))
             .ToList();

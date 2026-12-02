@@ -4,7 +4,8 @@ public record FactionSummaryDto(
     Guid Id, string Name, string? Description, string? ImageUrl,
     bool IsHiddenFromPlayers, int CrewStatus, int MemberCount);
 
-public record FactionMemberDto(Guid PersonId, string Name, string? ImageUrl, bool IsHiddenFromPlayers);
+// IsHiddenFromPlayers: the person is hidden. IsMembershipHidden: only this membership is.
+public record FactionMemberDto(Guid PersonId, string Name, string? ImageUrl, bool IsHiddenFromPlayers, bool IsMembershipHidden);
 
 public static class FactionLinkColors
 {

@@ -176,6 +176,10 @@ public class FactionsController(IFactionService factions, IHubContext<GameHub> h
     public Task<IActionResult> RemoveMember(Guid gameId, Guid id, Guid personId) =>
         Run(async () => await Changed(gameId, await factions.RemoveMemberAsync(gameId, id, personId, UserId)));
 
+    [HttpPut("{id:guid}/members/{personId:guid}/visibility")]
+    public Task<IActionResult> SetMemberVisibility(Guid gameId, Guid id, Guid personId, [FromBody] ToggleVisibilityRequest request) =>
+        Run(async () => await Changed(gameId, await factions.SetMemberHiddenAsync(gameId, id, personId, UserId, request.IsHiddenFromPlayers)));
+
     [HttpPost("{id:guid}/notes")]
     public Task<IActionResult> AddNote(Guid gameId, Guid id, [FromBody] CreateNoteRequest request)
     {

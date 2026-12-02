@@ -21,6 +21,7 @@ public interface IFactionService
     Task<FactionLinkResult> UpdateLinkAsync(Guid gameId, Guid linkId, string userId, FactionLinkInput input);
     Task<FactionLinkResult> DeleteLinkAsync(Guid gameId, Guid linkId, string userId);
     Task<FactionResult> AddMemberAsync(Guid gameId, Guid factionId, Guid personId, string userId);
+    Task<FactionResult> SetMemberHiddenAsync(Guid gameId, Guid factionId, Guid personId, string userId, bool isHidden);
     Task<FactionResult> RemoveMemberAsync(Guid gameId, Guid factionId, Guid personId, string userId);
     Task<FactionGraphDto> GetGraphAsync(Guid gameId, string userId);
     // nodeId is "crew" or a faction id. GM only.
