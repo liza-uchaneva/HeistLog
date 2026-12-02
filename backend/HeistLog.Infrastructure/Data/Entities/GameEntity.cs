@@ -11,6 +11,9 @@ public abstract class GameEntity
     public string? Description { get; set; }
     public string? ImagePath { get; set; }
     public bool IsHiddenFromPlayers { get; set; }
+    // Where the GM placed this person/faction on the relationships map; null = not placed yet.
+    public double? MapX { get; set; }
+    public double? MapY { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public string CreatedById { get; set; } = string.Empty;
     public ApplicationUser CreatedBy { get; set; } = null!;

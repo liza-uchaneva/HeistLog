@@ -244,6 +244,12 @@ namespace HeistLog.Infrastructure.Data.Migrations
                     b.Property<bool>("IsHiddenFromPlayers")
                         .HasColumnType("boolean");
 
+                    b.Property<double?>("MapX")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("MapY")
+                        .HasColumnType("double precision");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -719,18 +725,15 @@ namespace HeistLog.Infrastructure.Data.Migrations
                     b.Property<int>("CrewStatus")
                         .HasColumnType("integer");
 
-                    b.Property<double?>("MapX")
-                        .HasColumnType("double precision");
-
-                    b.Property<double?>("MapY")
-                        .HasColumnType("double precision");
-
                     b.HasDiscriminator().HasValue("Faction");
                 });
 
             modelBuilder.Entity("HeistLog.Infrastructure.Data.Entities.Person", b =>
                 {
                     b.HasBaseType("HeistLog.Infrastructure.Data.Entities.GameEntity");
+
+                    b.Property<bool>("IsOnMap")
+                        .HasColumnType("boolean");
 
                     b.HasDiscriminator().HasValue("Person");
                 });

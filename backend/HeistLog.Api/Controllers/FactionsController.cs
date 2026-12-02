@@ -13,6 +13,7 @@ public record FactionRequest([MaxLength(200)] string Name, string? Description);
 public record StatusValueRequest(int Value);
 public record FactionTemplateRequest(Guid TemplateId);
 public record MapPositionRequest(string NodeId, double X, double Y);
+public record PersonOnMapRequest(bool OnMap);
 
 [ApiController]
 [Route("api/games/{gameId:guid}/factions")]
@@ -140,6 +141,16 @@ public class FactionsController(IFactionService factions, IHubContext<GameHub> h
     [HttpPut("{id:guid}/crew-status")]
     public Task<IActionResult> SetCrewStatus(Guid gameId, Guid id, [FromBody] StatusValueRequest request) =>
         Run(async () => await Changed(gameId, await factions.SetCrewStatusAsync(gameId, id, UserId, request.Value)));
+
+    // GM puts a person on the map by hand (or takes them off; people with links stay anyway).
+    [HttpPut("map-people/{personId:guid}")]
+    public Task<IActionResult> SetPersonOnMap(Guid gameId, Guid personId, [FromBody] PersonOnMapRequest request) =>
+        Run(async () =>
+        {
+            var change = await factions.SetPersonOnMapAsync(gameId, UserId, personId, request.OnMap);
+            await NotifyFactionsChangedAsync(gameId, change.NotifyPlayers);
+            return NoContent();
+        });
 
     [HttpPost("{id:guid}/members/{personId:guid}")]
     public Task<IActionResult> AddMember(Guid gameId, Guid id, Guid personId) =>

@@ -30,11 +30,15 @@ public record FactionBadgeDto(Guid Id, string Name, string? ImageUrl);
 // The game's faction template.
 public record FactionTemplateDto(Guid TemplateId, string Name);
 
-// The relationships map: the crew node ("crew") plus one node per faction. Edges are
-// faction→faction links (Kind "link": Id = link id; Label/Color/IsMutual/IsHidden set; Value null)
+// The relationships map: the crew node ("crew"), one node per faction, and the people who have a
+// visible link or were added by the GM. Edges are links between people/factions (Kind "link": Id = link id; Label/Color/IsMutual/IsHidden set; Value null)
 // and crew→faction statuses (Kind "crew": Id = "crew|{factionId}"; Value set; 0 is never an edge).
 // X/Y: the GM-saved map position; null = not placed yet (the map lays it out).
-public record FactionGraphNodeDto(string Id, string Name, string? ImageUrl, bool IsCrew, bool IsHidden, double? X, double? Y);
+// Kind: "crew", "faction" or "person". IsOnMap: the person was added by hand (false otherwise).
+// Badges: a person's faction memberships the viewer may see, by faction name; empty otherwise.
+public record FactionGraphNodeDto(
+    string Id, string Kind, string Name, string? ImageUrl, bool IsHidden, double? X, double? Y,
+    bool IsOnMap, IReadOnlyList<FactionBadgeDto> Badges);
 public record FactionGraphEdgeDto(
     string Id, string Kind, string From, string To, int? Value,
     string? Label, string? Color, bool IsMutual, bool IsHidden);

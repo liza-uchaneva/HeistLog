@@ -238,40 +238,77 @@ public class FactionService(AppDbContext db, ISheetService sheets) : IFactionSer
     public async Task<FactionGraphDto> GetGraphAsync(Guid gameId, string userId)
     {
         var isGm = await EnsureParticipantAsync(gameId, userId);
-        var visible = await Factions(gameId)
+        var factions = await Factions(gameId)
             .Where(f => isGm || !f.IsHiddenFromPlayers)
             .OrderBy(f => f.Name)
             .Select(f => new { f.Id, f.Name, f.ImagePath, f.IsHiddenFromPlayers, f.CrewStatus, f.MapX, f.MapY })
             .ToListAsync();
-        var ids = visible.Select(f => f.Id).ToHashSet();
+        var people = await db.GameEntities.OfType<Person>()
+            .Where(p => p.GameId == gameId && (isGm || !p.IsHiddenFromPlayers))
+            .OrderBy(p => p.Name)
+            .Select(p => new { p.Id, p.Name, p.ImagePath, p.IsHiddenFromPlayers, p.IsOnMap, p.MapX, p.MapY })
+            .ToListAsync();
+        var visibleIds = factions.Select(f => f.Id).Concat(people.Select(p => p.Id)).ToHashSet();
+
+        // Links the viewer may see: both ends visible to them (and, for players, not hidden).
+        var links = (await db.EntityLinks
+                .Where(l => l.GameId == gameId && (isGm || !l.IsHiddenFromPlayers))
+                .OrderBy(l => l.CreatedAt).ThenBy(l => l.Id)
+                .Select(l => new { l.Id, l.FromEntityId, l.ToEntityId, l.Label, l.Color, l.IsMutual, l.IsHiddenFromPlayers })
+                .ToListAsync())
+            .Where(l => visibleIds.Contains(l.FromEntityId) && visibleIds.Contains(l.ToEntityId))
+            .ToList();
+        var linked = links.SelectMany(l => new[] { l.FromEntityId, l.ToEntityId }).ToHashSet();
+        var mapPeople = people.Where(p => p.IsOnMap || linked.Contains(p.Id)).ToList();
+
+        // Faction badges for the people on the map, filtered like person cards.
+        var personIds = mapPeople.Select(p => p.Id).ToList();
+        var badges = (await db.FactionMembers
+                .Where(m => personIds.Contains(m.PersonId)
+                    && (isGm || (!m.IsHiddenFromPlayers && !m.Faction.IsHiddenFromPlayers)))
+                .Select(m => new { m.PersonId, m.FactionId, m.Faction.Name, m.Faction.ImagePath })
+                .ToListAsync())
+            .GroupBy(m => m.PersonId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<FactionBadgeDto>)g
+                .OrderBy(m => m.Name)
+                .Select(m => new FactionBadgeDto(m.FactionId, m.Name, m.ImagePath != null ? "/" + m.ImagePath : null))
+                .ToList());
 
         var crewPos = await db.Games.Where(g => g.Id == gameId)
             .Select(g => new { g.CrewMapX, g.CrewMapY })
             .FirstAsync();
         var nodes = new List<FactionGraphNodeDto>
         {
-            new("crew", "Crew", null, IsCrew: true, IsHidden: false, crewPos.CrewMapX, crewPos.CrewMapY),
+            new("crew", "crew", "Crew", null, IsHidden: false, crewPos.CrewMapX, crewPos.CrewMapY, IsOnMap: false, []),
         };
-        nodes.AddRange(visible.Select(f => new FactionGraphNodeDto(
-            f.Id.ToString(), f.Name, f.ImagePath != null ? "/" + f.ImagePath : null,
-            IsCrew: false, IsHidden: isGm && f.IsHiddenFromPlayers, f.MapX, f.MapY)));
+        nodes.AddRange(factions.Select(f => new FactionGraphNodeDto(
+            f.Id.ToString(), "faction", f.Name, f.ImagePath != null ? "/" + f.ImagePath : null,
+            IsHidden: isGm && f.IsHiddenFromPlayers, f.MapX, f.MapY, IsOnMap: false, [])));
+        nodes.AddRange(mapPeople.Select(p => new FactionGraphNodeDto(
+            p.Id.ToString(), "person", p.Name, p.ImagePath != null ? "/" + p.ImagePath : null,
+            IsHidden: isGm && p.IsHiddenFromPlayers, p.MapX, p.MapY, p.IsOnMap,
+            badges.GetValueOrDefault(p.Id) ?? [])));
 
-        var links = await db.EntityLinks
-            .Where(l => l.GameId == gameId && (isGm || !l.IsHiddenFromPlayers))
-            .OrderBy(l => l.CreatedAt).ThenBy(l => l.Id)
-            .Select(l => new { l.Id, l.FromEntityId, l.ToEntityId, l.Label, l.Color, l.IsMutual, l.IsHiddenFromPlayers })
-            .ToListAsync();
         var edges = links
-            .Where(l => ids.Contains(l.FromEntityId) && ids.Contains(l.ToEntityId))
             .Select(l => new FactionGraphEdgeDto(
                 l.Id.ToString(), "link", l.FromEntityId.ToString(), l.ToEntityId.ToString(), null,
                 l.Label, l.Color, l.IsMutual, IsHidden: isGm && l.IsHiddenFromPlayers))
-            .Concat(visible.Where(f => f.CrewStatus != 0)
+            .Concat(factions.Where(f => f.CrewStatus != 0)
                 .Select(f => new FactionGraphEdgeDto(
                     $"crew|{f.Id}", "crew", "crew", f.Id.ToString(), f.CrewStatus,
                     null, null, IsMutual: false, IsHidden: false)))
             .ToList();
         return new FactionGraphDto(nodes, edges);
+    }
+
+    public async Task<FactionChange> SetPersonOnMapAsync(Guid gameId, string userId, Guid personId, bool onMap)
+    {
+        await EnsureGmAsync(gameId, userId);
+        var p = await db.GameEntities.OfType<Person>().FirstOrDefaultAsync(x => x.Id == personId && x.GameId == gameId)
+            ?? throw new KeyNotFoundException();
+        p.IsOnMap = onMap;
+        await db.SaveChangesAsync();
+        return new FactionChange(!p.IsHiddenFromPlayers);
     }
 
     public async Task<FactionChange> SetMapPositionAsync(Guid gameId, string userId, string nodeId, double x, double y)
@@ -289,13 +326,14 @@ public class FactionService(AppDbContext db, ISheetService sheets) : IFactionSer
             return new FactionChange(NotifyPlayers: true);
         }
 
-        if (!Guid.TryParse(nodeId, out var factionId)) throw new KeyNotFoundException();
-        var f = await Factions(gameId).FirstOrDefaultAsync(x => x.Id == factionId)
+        if (!Guid.TryParse(nodeId, out var entityId)) throw new KeyNotFoundException();
+        var e = await db.GameEntities
+            .FirstOrDefaultAsync(g => g.Id == entityId && g.GameId == gameId && (g is Faction || g is Person))
             ?? throw new KeyNotFoundException();
-        f.MapX = x;
-        f.MapY = y;
+        e.MapX = x;
+        e.MapY = y;
         await db.SaveChangesAsync();
-        return new FactionChange(!f.IsHiddenFromPlayers);
+        return new FactionChange(!e.IsHiddenFromPlayers);
     }
 
     // ── template ─────────────────────────────────────────────────────────────

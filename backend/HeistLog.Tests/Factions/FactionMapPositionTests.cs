@@ -41,7 +41,7 @@ public class FactionMapPositionTests(RecordingHubFactory factory) : IClassFixtur
     {
         var (gm, player, gameId) = await SetupGameAsync(factory);
         (await SetPos(gm, gameId, "crew", 10, 20)).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        var crew = (await GraphAsync(player, gameId)).Nodes.Single(n => n.IsCrew);
+        var crew = (await GraphAsync(player, gameId)).Nodes.Single(n => n.Kind == "crew");
         crew.X.Should().Be(10);
         crew.Y.Should().Be(20);
     }
@@ -56,11 +56,12 @@ public class FactionMapPositionTests(RecordingHubFactory factory) : IClassFixtur
     }
 
     [Fact]
-    public async Task SetPosition_PersonId_404()
+    public async Task SetPosition_PlaceId_404()
     {
         var (gm, _, gameId) = await SetupGameAsync(factory);
-        var person = await CreatePersonAsync(gm, gameId, "Rook");
-        (await SetPos(gm, gameId, person.ToString(), 1, 1)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        var place = (await (await gm.PostAsJsonAsync($"/api/games/{gameId}/places", new { name = "Docks", description = (string?)null }))
+            .Content.ReadFromJsonAsync<PlaceDto>())!;
+        (await SetPos(gm, gameId, place.Id.ToString(), 1, 1)).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact]
