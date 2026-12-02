@@ -50,11 +50,13 @@ export interface FactionTemplateDto {
 }
 
 export interface FactionGraphNodeDto {
-  id: string // "crew" or a faction id
+  id: string // "crew", a faction id or a person id
+  kind: 'crew' | 'faction' | 'person'
   name: string
   imageUrl: string | null
-  isCrew: boolean
   isHidden: boolean
+  isOnMap: boolean          // person added to the map by the GM (people with links show anyway)
+  badges: FactionBadge[]    // person's visible faction memberships, by name
   x: number | null // GM-saved map position; null = not placed yet
   y: number | null
 }
@@ -141,4 +143,7 @@ export const factionsApi = {
   // nodeId is "crew" or a faction id. GM only.
   setMapPosition: (gameId: string, nodeId: string, x: number, y: number) =>
     fetchJson<void>(`${base(gameId)}/map-position`, json('PUT', { nodeId, x, y })),
+  // GM puts a person on the map by hand, or takes them off (people with links stay anyway).
+  setPersonOnMap: (gameId: string, personId: string, onMap: boolean) =>
+    fetchJson<void>(`${base(gameId)}/map-people/${personId}`, json('PUT', { onMap })),
 }

@@ -1,6 +1,8 @@
 // frontend/src/components/factions/FactionMap.tsx
-// The relationships map: factions and the crew as nodes; GM-written links as coloured, labelled
-// curves (several per pair fan out), and the crew's status with each faction as red/green edges.
+// The relationships map: the crew, factions (circles) and people (squares, with a corner icon for
+// their faction) as nodes; GM-written links as coloured, labelled curves (several per pair fan
+// out), and the crew's status with each faction as red/green edges. People appear when they have
+// a link the viewer can see, or when the GM added them with "+ Add person".
 // Layout: d3-force. Nodes the GM has placed are pinned at their saved position; the rest are
 // laid out around them. The GM drags nodes (saved on drop); everyone pans and zooms.
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -10,7 +12,8 @@ import {
   forceCollide, forceLink, forceManyBody, forceSimulation,
   type Simulation, type SimulationLinkDatum, type SimulationNodeDatum,
 } from 'd3-force'
-import { factionKeys, factionsApi } from '../../services/factions'
+import { factionKeys, factionsApi, type FactionBadge } from '../../services/factions'
+import { api } from '../../services/api'
 import type { FactionGraphDto, FactionGraphEdgeDto } from '../../services/factions'
 import { formatStatus, statusColorVar } from './status'
 import { LINK_COLORS, linkColorVar } from '../links/linkColors'
@@ -19,8 +22,10 @@ interface MapNode extends SimulationNodeDatum {
   id: string
   name: string
   imageUrl: string | null
-  isCrew: boolean
+  kind: 'crew' | 'faction' | 'person'
   isHidden: boolean
+  isOnMap: boolean
+  badges: FactionBadge[]
 }
 
 // One force link per connected pair, however many edges it has, so a pair with five links
@@ -39,11 +44,14 @@ interface MapEdge extends FactionGraphEdgeDto {
 const HEIGHT = 520
 const FACTION_R = 22
 const CREW_R = 28
+const PERSON_SIZE = 44
+const BADGE_R = 9
 const DRAG_THRESHOLD = 4
 const MIN_ZOOM = 0.3
 const MAX_ZOOM = 3
 
-const radius = (n: MapNode) => (n.isCrew ? CREW_R : FACTION_R)
+// For collisions and for trimming edges at the node's rim (a square counts as its half-side + 2).
+const radius = (n: MapNode) => (n.kind === 'crew' ? CREW_R : n.kind === 'person' ? PERSON_SIZE / 2 + 2 : FACTION_R)
 const edgeWidth = (v: number) => [0, 1.5, 3, 4.5][Math.min(3, Math.abs(v))]
 const arrowId = (v: number) => (v < 0 ? 'hl-arrow-neg' : 'hl-arrow-pos')
 const shortName = (s: string) => (s.length > 18 ? `${s.slice(0, 17)}…` : s)
@@ -60,8 +68,10 @@ function buildModel(graph: FactionGraphDto, lastPositions: Map<string, { x: numb
       id: n.id,
       name: n.name,
       imageUrl: n.imageUrl,
-      isCrew: n.isCrew,
+      kind: n.kind,
       isHidden: n.isHidden,
+      isOnMap: n.isOnMap,
+      badges: n.badges,
       x: placed ? n.x! : last?.x,
       y: placed ? n.y! : last?.y,
       fx: placed ? n.x : null,
@@ -133,6 +143,15 @@ export function FactionMap({ gameId, isGm }: { gameId: string; isGm: boolean }) 
   const [width, setWidth] = useState(600)
   const [view, setView] = useState<{ k: number; tx: number; ty: number } | null>(null)
 
+  // GM: the small menu on a person's square (Open card / Remove from map), and "+ Add person".
+  const [menu, setMenu] = useState<{ personId: string; x: number; y: number } | null>(null)
+  const [adding, setAdding] = useState(false)
+  const { data: people = [] } = useQuery({
+    queryKey: ['people', gameId],
+    queryFn: () => api.getPeople(gameId),
+    enabled: isGm,
+  })
+
   useEffect(() => {
     const svg = svgRef.current
     if (!svg) return
@@ -198,6 +217,8 @@ export function FactionMap({ gameId, isGm }: { gameId: string; isGm: boolean }) 
   }
 
   function onBackgroundDown(e: React.PointerEvent) {
+    setMenu(null)
+    setAdding(false)
     svgRef.current?.setPointerCapture(e.pointerId)
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
     if (startPinchIfTwo()) return
@@ -257,6 +278,15 @@ export function FactionMap({ gameId, isGm }: { gameId: string; isGm: boolean }) 
     const g = endPointer(e)
     if (!g || g.kind !== 'node') return
     if (!g.moved) {
+      const node = findNode(g.nodeId)
+      if (node?.kind === 'person') {
+        if (isGm && node.x != null && node.y != null) {
+          setMenu({ personId: node.id, x: v.tx + node.x * v.k, y: v.ty + node.y * v.k })
+        } else {
+          navigate(personHref(node.id))
+        }
+        return
+      }
       navigate(g.nodeId === 'crew' ? `/game/${gameId}/crew` : `/game/${gameId}/factions/${g.nodeId}`)
       return
     }
@@ -272,10 +302,99 @@ export function FactionMap({ gameId, isGm }: { gameId: string; isGm: boolean }) 
     }
   }
 
+  function personHref(id: string) {
+    return `/game/${gameId}?tab=people&person=${id}`
+  }
+
+  async function setOnMap(personId: string, onMap: boolean) {
+    setMenu(null)
+    setAdding(false)
+    try {
+      await factionsApi.setPersonOnMap(gameId, personId, onMap)
+    } finally {
+      queryClient.invalidateQueries({ queryKey: factionKeys.graph(gameId) })
+    }
+  }
+
   // ── render ────────────────────────────────────────────────────────────────
   const nodes = model?.nodes ?? []
   const edges = model?.edges ?? []
+  const nodeIds = new Set(nodes.map(n => n.id))
+  const addable = people.filter(p => !nodeIds.has(p.id))
+  const menuNode = menu ? nodes.find(n => n.id === menu.personId) : undefined
+  const menuHasLinks = !!menuNode && edges.some(e => e.kind === 'link' && (e.from === menuNode.id || e.to === menuNode.id))
   const onlyCrew = nodes.length === 1
+
+  function renderPerson(n: MapNode) {
+    const half = PERSON_SIZE / 2
+    const badge = n.badges[0]
+    const more = n.badges.length - 1
+    return (
+      <g
+        key={n.id}
+        transform={`translate(${n.x},${n.y})`}
+        onPointerDown={e => onNodeDown(e, n)}
+        className={isGm ? 'cursor-move' : 'cursor-pointer'}
+        style={{ opacity: n.isHidden ? 0.5 : 1 }}
+      >
+        <title>
+          {`${n.name}${n.isHidden ? ' (hidden)' : ''}${n.badges.length ? ` — ${n.badges.map(b => b.name).join(', ')}` : ''}`}
+        </title>
+        <rect
+          x={-half} y={-half} width={PERSON_SIZE} height={PERSON_SIZE} rx={4}
+          style={{
+            fill: 'var(--hl-surface)',
+            stroke: 'var(--hl-border-mid)',
+            strokeWidth: 1.5,
+            strokeDasharray: n.isHidden ? '4 3' : undefined,
+          }}
+        />
+        {n.imageUrl ? (
+          <image
+            href={n.imageUrl}
+            x={-half + 2} y={-half + 2} width={PERSON_SIZE - 4} height={PERSON_SIZE - 4}
+            preserveAspectRatio="xMidYMin slice"
+            clipPath={`url(#hl-clip-${n.id})`}
+          />
+        ) : (
+          <text textAnchor="middle" dominantBaseline="central" fontSize={14} style={{ fill: 'var(--hl-text-2)' }}>
+            {n.name.charAt(0).toUpperCase()}
+          </text>
+        )}
+        {badge && (
+          <g>
+            <circle cx={half} cy={-half} r={BADGE_R}
+              style={{ fill: 'var(--hl-surface)', stroke: 'var(--hl-border-mid)', strokeWidth: 1 }} />
+            {badge.imageUrl ? (
+              <image
+                href={badge.imageUrl}
+                x={half - BADGE_R + 1} y={-half - BADGE_R + 1} width={(BADGE_R - 1) * 2} height={(BADGE_R - 1) * 2}
+                preserveAspectRatio="xMidYMid slice"
+                clipPath={`url(#hl-bclip-${n.id})`}
+              />
+            ) : (
+              <text x={half} y={-half} textAnchor="middle" dominantBaseline="central" fontSize={9}
+                style={{ fill: 'var(--hl-text-2)' }}>
+                {badge.name.charAt(0).toUpperCase()}
+              </text>
+            )}
+            {more > 0 && (
+              <g transform={`translate(${half}, ${-half + BADGE_R + 6})`}>
+                <rect x={-8} y={-5} width={16} height={10} rx={5}
+                  style={{ fill: 'var(--hl-inset)', stroke: 'var(--hl-border-mid)', strokeWidth: 0.75 }} />
+                <text textAnchor="middle" dominantBaseline="central" fontSize={7} style={{ fill: 'var(--hl-text-2)' }}>
+                  +{more}
+                </text>
+              </g>
+            )}
+          </g>
+        )}
+        <text y={half + 12} textAnchor="middle" fontSize={10} style={{ fill: 'var(--hl-text-2)' }}>
+          {shortName(n.name)}
+        </text>
+      </g>
+    )
+  }
 
   return (
     <div className="relative">
@@ -302,7 +421,14 @@ export function FactionMap({ gameId, isGm }: { gameId: string; isGm: boolean }) 
           ))}
           {nodes.filter(n => n.imageUrl).map(n => (
             <clipPath key={n.id} id={`hl-clip-${n.id}`}>
-              <circle r={radius(n) - 2} />
+              {n.kind === 'person'
+                ? <rect x={-PERSON_SIZE / 2 + 2} y={-PERSON_SIZE / 2 + 2} width={PERSON_SIZE - 4} height={PERSON_SIZE - 4} rx={3} />
+                : <circle r={radius(n) - 2} />}
+            </clipPath>
+          ))}
+          {nodes.filter(n => n.kind === 'person' && n.badges[0]?.imageUrl).map(n => (
+            <clipPath key={`b-${n.id}`} id={`hl-bclip-${n.id}`}>
+              <circle cx={PERSON_SIZE / 2} cy={-PERSON_SIZE / 2} r={BADGE_R - 1} />
             </clipPath>
           ))}
         </defs>
@@ -387,6 +513,7 @@ export function FactionMap({ gameId, isGm }: { gameId: string; isGm: boolean }) 
           {/* Nodes */}
           {nodes.map(n => {
             if (n.x == null || n.y == null) return null
+            if (n.kind === 'person') return renderPerson(n)
             const r = radius(n)
             return (
               <g
@@ -396,13 +523,13 @@ export function FactionMap({ gameId, isGm }: { gameId: string; isGm: boolean }) 
                 className={isGm ? 'cursor-move' : 'cursor-pointer'}
                 style={{ opacity: n.isHidden ? 0.5 : 1 }}
               >
-                <title>{n.isCrew ? 'Crew' : n.isHidden ? `${n.name} (hidden)` : n.name}</title>
+                <title>{n.kind === 'crew' ? 'Crew' : n.isHidden ? `${n.name} (hidden)` : n.name}</title>
                 <circle
                   r={r}
                   style={{
-                    fill: n.isCrew ? 'var(--hl-gold-bg)' : 'var(--hl-surface)',
-                    stroke: n.isCrew ? 'var(--hl-gold)' : 'var(--hl-border-mid)',
-                    strokeWidth: n.isCrew ? 2.5 : 1.5,
+                    fill: n.kind === 'crew' ? 'var(--hl-gold-bg)' : 'var(--hl-surface)',
+                    stroke: n.kind === 'crew' ? 'var(--hl-gold)' : 'var(--hl-border-mid)',
+                    strokeWidth: n.kind === 'crew' ? 2.5 : 1.5,
                     strokeDasharray: n.isHidden ? '4 3' : undefined,
                   }}
                 />
@@ -414,12 +541,12 @@ export function FactionMap({ gameId, isGm }: { gameId: string; isGm: boolean }) 
                     clipPath={`url(#hl-clip-${n.id})`}
                   />
                 ) : (
-                  <text textAnchor="middle" dominantBaseline="central" fontSize={n.isCrew ? 13 : 14}
-                    style={{ fill: n.isCrew ? 'var(--hl-gold)' : 'var(--hl-text-2)' }}>
-                    {n.isCrew ? 'Crew' : n.name.charAt(0).toUpperCase()}
+                  <text textAnchor="middle" dominantBaseline="central" fontSize={n.kind === 'crew' ? 13 : 14}
+                    style={{ fill: n.kind === 'crew' ? 'var(--hl-gold)' : 'var(--hl-text-2)' }}>
+                    {n.kind === 'crew' ? 'Crew' : n.name.charAt(0).toUpperCase()}
                   </text>
                 )}
-                {!n.isCrew && (
+                {n.kind !== 'crew' && (
                   <text y={r + 13} textAnchor="middle" fontSize={10} style={{ fill: 'var(--hl-text-2)' }}>
                     {shortName(n.name)}
                   </text>
@@ -429,12 +556,73 @@ export function FactionMap({ gameId, isGm }: { gameId: string; isGm: boolean }) 
           })}
         </g>
       </svg>
+
+      {isGm && (
+        <div className="absolute top-2 right-2 flex flex-col items-end gap-1">
+          <button
+            type="button"
+            onClick={() => { setAdding(a => !a); setMenu(null) }}
+            className="bg-hl-surface border border-hl-border text-hl-gold text-[10px] px-2 py-1 rounded hover:border-hl-gold cursor-pointer"
+          >
+            + Add person
+          </button>
+          {adding && (
+            <div className="bg-hl-surface border border-hl-border rounded p-1 max-h-60 overflow-y-auto flex flex-col min-w-[10rem]">
+              {addable.length === 0 && (
+                <div className="text-hl-muted text-[10px] px-2 py-1">Everyone is already on the map.</div>
+              )}
+              {addable.map(p => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setOnMap(p.id, true)}
+                  className="text-left text-hl-text-2 text-[10px] px-2 py-1 rounded hover:bg-hl-inset hover:text-hl-text cursor-pointer"
+                >
+                  {p.name}
+                  {p.isHiddenFromPlayers && <span className="text-hl-red text-[9px]"> (hidden)</span>}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {menu && menuNode && (
+        <div
+          className="absolute z-10 bg-hl-surface border border-hl-border rounded p-1 flex flex-col min-w-[9rem]"
+          style={{ left: menu.x + PERSON_SIZE / 2 + 6, top: menu.y - PERSON_SIZE / 2 }}
+        >
+          <div className="text-hl-text text-[10px] font-semibold px-2 pt-1 pb-0.5">{menuNode.name}</div>
+          <button
+            type="button"
+            onClick={() => navigate(personHref(menuNode.id))}
+            className="text-left text-hl-text-2 text-[10px] px-2 py-1 rounded hover:bg-hl-inset hover:text-hl-text cursor-pointer"
+          >
+            Open card
+          </button>
+          {menuNode.isOnMap && (
+            <button
+              type="button"
+              onClick={() => setOnMap(menuNode.id, false)}
+              className="text-left text-hl-text-2 text-[10px] px-2 py-1 rounded hover:bg-hl-inset hover:text-red-400 cursor-pointer"
+            >
+              Remove from map
+            </button>
+          )}
+          {menuHasLinks && (
+            <div className="text-hl-muted text-[9px] px-2 pb-1">
+              {menuNode.isOnMap ? 'Still shown after removing: has links.' : 'Shown because they have links.'}
+            </div>
+          )}
+        </div>
+      )}
+
       {onlyCrew && (
         <div className="absolute inset-x-0 bottom-3 text-center text-hl-border-mid text-[10px]">No factions yet.</div>
       )}
       {!onlyCrew && (
         <div className="mt-1 text-hl-muted text-[9px]">
-          {isGm ? 'Drag factions to arrange the map; everyone sees your layout. Scroll to zoom.' : 'Scroll to zoom, drag the background to move around.'}
+          {isGm ? 'Drag factions and people to arrange the map; everyone sees your layout. Click a person for options. Scroll to zoom.' : 'Scroll to zoom, drag the background to move around.'}
         </div>
       )}
     </div>
