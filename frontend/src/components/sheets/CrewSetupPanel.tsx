@@ -38,7 +38,7 @@ export function CrewSetupPanel({ onDraftReady }: CrewSetupPanelProps) {
       const schema = await sheetsApi.previewTemplate(yaml)
       onDraftReady(yaml, schema)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not read that YAML file.')
+      setError(err instanceof Error ? err.message : "Couldn't read that YAML file.")
     } finally {
       setBusy(false)
     }

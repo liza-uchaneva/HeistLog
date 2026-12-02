@@ -83,7 +83,7 @@ export function JoinPage() {
             to="/dashboard"
             className="text-hl-gold text-[11px] hover:underline"
           >
-            Go to Dashboard
+            Go to dashboard
           </Link>
         </div>
       </div>

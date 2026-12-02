@@ -118,19 +118,17 @@ export function ClockList({ gameId, clocks, isGm }: ClockListProps) {
 
   return (
     <div className="bg-hl-surface border border-hl-border rounded px-3 py-2.5">
-      <div className="flex items-center justify-between mb-1">
-        <div className="text-hl-muted text-[10px] tracking-[1px] uppercase">
-          Clocks
-        </div>
-        {isGm && clocks.some(c => c.isTemporary) && (
+      {/* No heading here: the Clocks tab above already names the list. */}
+      {isGm && clocks.some(c => c.isTemporary) && (
+        <div className="flex justify-end mb-1">
           <button
             onClick={handleDeleteTemporary}
             className="text-hl-red text-[10px] hover:text-red-400 cursor-pointer"
           >
-            Clean all temporary
+            Clear temporary clocks
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
       <div className="flex gap-1 text-[10px] mb-2">
         {(['all', 'global', 'temporary'] as const).map(f => (
@@ -192,7 +190,7 @@ export function ClockList({ gameId, clocks, isGm }: ClockListProps) {
           onSubmit={handleSubmit}
           onCancel={closeForm}
           maxCurrentValue={maxCurrentValue}
-          submitLabel="Add Clock"
+          submitLabel="Add clock"
         />
       )}
 
@@ -202,7 +200,7 @@ export function ClockList({ gameId, clocks, isGm }: ClockListProps) {
           onClick={openCreate}
           className="mt-1 text-hl-gold text-[10px] hover:underline cursor-pointer"
         >
-          + Add Clock
+          + Add clock
         </button>
       )}
     </div>

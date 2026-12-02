@@ -25,7 +25,7 @@ export function PlaybookManager({ gameId }: { gameId: string }) {
       await sheetsApi.addPlaybook(gameId, template.id)
       queryClient.invalidateQueries({ queryKey: ['playbooks', gameId] })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not add that playbook.')
+      setError(err instanceof Error ? err.message : "Couldn't add that playbook.")
     } finally {
       setBusy(false)
     }
@@ -51,7 +51,7 @@ export function PlaybookManager({ gameId }: { gameId: string }) {
               onClick={() => handleRemove(pb)}
               className="rounded-full px-2 py-0.5 text-[10px] text-hl-muted hover:text-hl-red transition-colors cursor-pointer"
             >
-              remove
+              Remove
             </button>
           </div>
         ))}

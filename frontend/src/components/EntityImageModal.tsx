@@ -81,7 +81,7 @@ export function EntityImageModal({
               className="w-full h-48 border border-dashed border-hl-border-mid rounded flex flex-col items-center justify-center gap-2 cursor-pointer hover:border-hl-gold hover:text-hl-gold transition-colors text-hl-border-mid"
             >
               <span className="text-2xl">+</span>
-              <span className="text-[11px]">Click to upload image</span>
+              <span className="text-[11px]">Click to upload a picture</span>
             </div>
           ) : (
             <div className="w-full h-48 bg-hl-inset rounded flex items-center justify-center text-hl-border-mid text-2xl">
@@ -97,7 +97,7 @@ export function EntityImageModal({
               onClick={() => fileInputRef.current?.click()}
               className="flex-1 bg-hl-gold-bg border border-hl-gold-border text-hl-gold text-[11px] py-1.5 rounded hover:bg-hl-gold-border cursor-pointer"
             >
-              {imageUrl ? 'Change image' : 'Upload image'}
+              {imageUrl ? 'Change picture' : 'Upload picture'}
             </button>
             {imageUrl && (
               <button

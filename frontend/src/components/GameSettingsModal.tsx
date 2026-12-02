@@ -85,7 +85,7 @@ export function GameSettingsModal({
       })
       onGameUpdated(updated)
     } catch {
-      setError('Failed to save. Please try again.')
+      setError("Couldn't save. Please try again.")
     } finally {
       setSaving(false)
     }
@@ -99,7 +99,7 @@ export function GameSettingsModal({
       await api.removeParticipant(game.id, userId)
       onPlayerRemoved(userId)
     } catch {
-      setError('Failed to remove player. Please try again.')
+      setError("Couldn't remove the player. Please try again.")
     } finally {
       setWorking(false)
     }
@@ -113,7 +113,7 @@ export function GameSettingsModal({
       await api.deleteGame(game.id)
       onGameDeleted()
     } catch {
-      setError('Failed to delete game. Please try again.')
+      setError("Couldn't delete the game. Please try again.")
     } finally {
       setWorking(false)
     }
@@ -138,7 +138,7 @@ export function GameSettingsModal({
       await api.leaveGame(game.id)
       onGameLeft()
     } catch {
-      setError('Failed to leave game. Please try again.')
+      setError("Couldn't leave the game. Please try again.")
     } finally {
       setWorking(false)
     }
@@ -155,7 +155,7 @@ export function GameSettingsModal({
       >
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-hl-border">
-          <span className="text-hl-text text-[13px] font-medium">Game Settings</span>
+          <span className="text-hl-text text-[13px] font-medium">Game settings</span>
           <button
             onClick={onClose}
             className="text-hl-muted hover:text-hl-text text-[16px] leading-none cursor-pointer transition-colors"
@@ -204,7 +204,7 @@ export function GameSettingsModal({
                     disabled={toolsWorking}
                     className="bg-hl-inset border border-hl-border text-hl-gold text-[10px] px-2.5 py-1 rounded disabled:opacity-50 hover:border-hl-border-mid transition-colors cursor-pointer"
                   >
-                    ⊕ Invite Player
+                    ⊕ Invite player
                   </button>
                 </div>
                 {inviteToken && (

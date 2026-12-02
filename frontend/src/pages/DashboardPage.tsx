@@ -69,14 +69,14 @@ export function DashboardPage() {
 
       {/* Body */}
       <div className="p-4 max-w-lg mx-auto">
-        <div className="text-hl-text text-sm font-semibold mb-3">Your Games</div>
+        <div className="text-hl-text text-sm font-semibold mb-3">Your games</div>
 
         {isError && (
-          <div className="text-hl-muted text-xs mb-3">Could not load games.</div>
+          <div className="text-hl-muted text-xs mb-3">Couldn't load your games.</div>
         )}
 
         {isLoading && (
-          <div className="text-hl-muted text-xs mb-3">Loading...</div>
+          <div className="text-hl-muted text-xs mb-3">Loading…</div>
         )}
 
         {/* Game list */}
@@ -108,7 +108,7 @@ export function DashboardPage() {
             type="text"
             value={newGameName}
             onChange={(e) => setNewGameName(e.target.value)}
-            placeholder="Game name..."
+            placeholder="Game name…"
             className="w-full bg-hl-inset border border-hl-border rounded text-hl-text-3 text-[11px] px-2 py-1.5 mb-2 placeholder-hl-icon outline-none focus:border-hl-gold/40"
           />
           <button

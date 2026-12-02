@@ -56,6 +56,7 @@ export function EntityList({
   }, [createImage])
 
   const label = entityType === 'person' ? 'Person' : 'Place'
+  const plural = entityType === 'person' ? 'people' : 'places'
 
   function resetCreate() {
     setCreateName('')
@@ -104,7 +105,7 @@ export function EntityList({
         }
       }
     } catch {
-      setCreateError(`Could not create the ${label.toLowerCase()}.`)
+      setCreateError(`Couldn't create the ${label.toLowerCase()}.`)
       return
     } finally {
       setCreating(false)
@@ -175,23 +176,21 @@ export function EntityList({
 
   return (
     <div className="bg-hl-surface border border-hl-border rounded px-3 py-2.5">
-      <div className="flex justify-between items-center mb-2">
-        <div className="text-hl-muted text-[10px] tracking-[1px] uppercase">
-          {label}s
-        </div>
-        {isGm && !showCreate && (
+      {/* No heading here: the People / Places tab above already names the list. */}
+      {isGm && !showCreate && (
+        <div className="flex justify-end mb-2">
           <button
             onClick={() => setShowCreate(true)}
             className="text-hl-gold text-[10px] hover:underline cursor-pointer"
           >
-            ⊕ Add {label}
+            ⊕ Add {label.toLowerCase()}
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
       {entities.length === 0 && !showCreate && (
         <div className="text-hl-border-mid text-[10px] text-center py-2">
-          No {label.toLowerCase()}s yet.
+          No {plural} yet.
         </div>
       )}
 
@@ -285,7 +284,7 @@ export function EntityList({
               disabled={creating}
               className="bg-hl-gold-bg border border-hl-gold-border text-hl-gold text-[10px] px-3 py-1 rounded hover:bg-hl-gold-border cursor-pointer disabled:opacity-50"
             >
-              {creating ? 'Adding…' : `Add ${label}`}
+              {creating ? 'Adding…' : `Add ${label.toLowerCase()}`}
             </button>
             <button
               type="button"

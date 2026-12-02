@@ -229,7 +229,7 @@ export function GamePage({ section = 'game' }: { section?: 'game' | 'crew' | 'ch
       {/* Body — a uniform width across all sections (wide enough for the crew turf grid) */}
       <div className="p-3 max-w-5xl mx-auto flex flex-col gap-2.5">
         {isLoading && (
-          <div className="text-hl-muted text-xs p-4">Loading...</div>
+          <div className="text-hl-muted text-xs p-4">Loading…</div>
         )}
 
         {isNotFound && (

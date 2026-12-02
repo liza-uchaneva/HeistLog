@@ -24,7 +24,7 @@ export function PlaybookPicker({ gameId }: { gameId: string }) {
       queryClient.invalidateQueries({ queryKey: ['sheets', gameId] })
       navigate(`/game/${gameId}/sheets/${sheet.id}`)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not create your character.')
+      setError(err instanceof Error ? err.message : "Couldn't create your character.")
       setCreating(false)
     }
   }

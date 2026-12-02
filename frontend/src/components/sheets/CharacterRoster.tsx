@@ -50,7 +50,7 @@ export function CharacterRoster({ gameId, participants, characters, currentUserI
                       onClick={() => setConfirmingId(character.id)}
                       className="rounded-full px-2 py-0.5 text-[10px] text-hl-muted hover:text-hl-red transition-colors cursor-pointer"
                     >
-                      delete
+                      Delete
                     </button>
                   )}
                   {canDelete && confirmingId === character.id && (
@@ -60,13 +60,13 @@ export function CharacterRoster({ gameId, participants, characters, currentUserI
                         disabled={deletingId === character.id}
                         className="rounded-full px-2 py-0.5 text-[10px] text-hl-red transition-colors cursor-pointer disabled:opacity-50"
                       >
-                        {deletingId === character.id ? 'Deleting…' : 'confirm delete'}
+                        {deletingId === character.id ? 'Deleting…' : 'Yes, delete'}
                       </button>
                       <button
                         onClick={() => setConfirmingId(null)}
                         className="rounded-full px-2 py-0.5 text-[10px] text-hl-muted transition-colors cursor-pointer"
                       >
-                        cancel
+                        Cancel
                       </button>
                     </>
                   )}

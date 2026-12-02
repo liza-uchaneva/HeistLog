@@ -36,7 +36,7 @@ function DraftEditor({ draft, gameId, onSaved, onDiscard }: {
       await sheetsApi.createSheet(gameId, template.id, 'crew', null, initialValues, true)
       onSaved()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save the crew sheet.')
+      setError(err instanceof Error ? err.message : "Couldn't save the crew sheet.")
       setSaving(false)
     }
   }
