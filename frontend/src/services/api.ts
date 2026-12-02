@@ -1,5 +1,6 @@
 // frontend/src/services/api.ts
 import { prepareImageForUpload, uploadErrorMessage } from './imageUpload'
+import type { FactionBadge } from './factions'
 
 export interface UserDto {
   id: string
@@ -77,6 +78,7 @@ export interface PersonDto {
   isHiddenFromPlayers: boolean
   notes: EntityNoteDto[]
   linkedClocks: LinkedClockDto[]
+  factions: FactionBadge[]
 }
 
 export interface PlaceDto {

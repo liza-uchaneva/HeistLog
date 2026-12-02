@@ -32,6 +32,9 @@ interface SignalRHandlers {
   onSheetNoteRemoved?: (p: { instanceId: string; noteId: string }) => void
   onPlaybookAdded?: (p: { gameId: string; playbook: { id: string; templateId: string; name: string; sortOrder: number } }) => void
   onPlaybookRemoved?: (p: { gameId: string; playbookId: string }) => void
+
+  // Anything about factions changed; refetch what is shown.
+  onFactionsChanged?: () => void
 }
 
 interface UseSignalROptions {
@@ -105,6 +108,8 @@ export function useSignalR(
       handlersRef.current.onPlaybookAdded?.(p))
     connection.on('PlaybookRemoved', (p: { gameId: string; playbookId: string }) =>
       handlersRef.current.onPlaybookRemoved?.(p))
+    connection.on('FactionsChanged', () =>
+      handlersRef.current.onFactionsChanged?.())
 
     const method = options?.joinMethod ?? 'JoinGame'
     const args = options?.joinArgs ?? [gameId]

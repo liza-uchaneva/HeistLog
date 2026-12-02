@@ -1,11 +1,12 @@
-import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../services/api'
 import type { GameDetailDto, PersonDto, PlaceDto } from '../../services/api'
 import { ClockList } from '../ClockList'
 import { EntityList } from '../EntityList'
 
-type Tab = 'clocks' | 'people' | 'places'
+type Tab = 'clocks' | 'people' | 'places' | 'factions'
+const TABS: Tab[] = ['clocks', 'people', 'places', 'factions']
 
 interface GameSectionProps {
   game: GameDetailDto
@@ -18,7 +19,17 @@ interface GameSectionProps {
 // The original Game content (clocks/people/places). Real-time cache updates are driven by
 // GamePage's SignalR handlers (always mounted); this component only reads those caches.
 export function GameSection({ game, gameId, isGm, currentUserId, gmUserId }: GameSectionProps) {
-  const [activeTab, setActiveTab] = useState<Tab>('clocks')
+  // The open tab lives in the URL (?tab=…) so a faction page's back arrow can return to it.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tabParam = searchParams.get('tab') as Tab | null
+  const activeTab: Tab = tabParam && TABS.includes(tabParam) ? tabParam : 'clocks'
+  const setActiveTab = (tab: Tab) =>
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev)
+      next.set('tab', tab)
+      if (tab !== 'factions') next.delete('view')
+      return next
+    }, { replace: true })
   const queryClient = useQueryClient()
 
   const { data: people = [] } = useQuery({
@@ -39,7 +50,7 @@ export function GameSection({ game, gameId, isGm, currentUserId, gmUserId }: Gam
     <>
       {/* Tab bar */}
       <div className="flex gap-1">
-        {(['clocks', 'people', 'places'] as Tab[]).map(tab => (
+        {TABS.map(tab => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}

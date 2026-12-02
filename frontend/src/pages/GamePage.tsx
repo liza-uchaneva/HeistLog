@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../hooks/useAuth'
 import { useSignalR } from '../hooks/useSignalR'
 import { api } from '../services/api'
+import { factionKeys } from '../services/factions'
 import type { GameDetailDto, PersonDto, PlaceDto } from '../services/api'
 import { PlayersPanel } from '../components/PlayersPanel'
 import { GameSettingsModal } from '../components/GameSettingsModal'
@@ -172,6 +173,19 @@ export function GamePage({ section = 'game' }: { section?: 'game' | 'crew' | 'ch
     },
     onGameUpdated: (updated) => {
       queryClient.setQueryData<GameDetailDto>(['game', id], updated)
+    },
+    // Faction events carry no payload: refetch the lists, pages and map that show factions,
+    // and people (their faction badges).
+    onFactionsChanged: () => {
+      for (const key of [
+        factionKeys.list(id!),
+        factionKeys.detailRoot(id!),
+        factionKeys.graph(id!),
+        factionKeys.template(id!),
+        ['people', id],
+      ]) {
+        queryClient.invalidateQueries({ queryKey: key })
+      }
     },
   })
 
