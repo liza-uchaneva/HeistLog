@@ -1,5 +1,5 @@
 // frontend/src/components/factions/status.ts
-// The −3..+3 status scale shared by crew status, relationships and (later) the map.
+// The −3..+3 crew-status scale (faction badge, picker and the map's crew edges).
 import type { CSSProperties } from 'react'
 
 export const STATUS_VALUES = [-3, -2, -1, 0, 1, 2, 3] as const

@@ -17,7 +17,7 @@ import { LinkedClocksPanel } from '../components/LinkedClocksPanel'
 import { StatusBadge } from '../components/factions/StatusBadge'
 import { StatusPicker } from '../components/factions/StatusPicker'
 import { FactionMembers } from '../components/factions/FactionMembers'
-import { FactionRelationships } from '../components/factions/FactionRelationships'
+import { FactionLinks } from '../components/factions/FactionLinks'
 
 export function FactionPage() {
   const { id, factionId } = useParams<{ id: string; factionId: string }>()
@@ -43,6 +43,16 @@ export function FactionPage() {
     enabled: isGm,
   })
 
+  const { data: allFactions = [] } = useQuery({
+    queryKey: factionKeys.list(gameId),
+    queryFn: () => factionsApi.list(gameId),
+    enabled: isGm,
+  })
+  const otherFactions = useMemo(
+    () => allFactions.filter(o => o.id !== factionId).map(o => ({ id: o.id, name: o.name })),
+    [allFactions, factionId]
+  )
+
   const { data: sheet } = useQuery({
     queryKey: ['sheet', gameId, faction?.sheetId],
     queryFn: () => sheetsApi.getSheet(gameId, faction!.sheetId!),
@@ -64,6 +74,7 @@ export function FactionPage() {
     queryClient.invalidateQueries({ queryKey: factionKeys.detailRoot(gameId) })
     queryClient.invalidateQueries({ queryKey: factionKeys.list(gameId) })
     queryClient.invalidateQueries({ queryKey: ['people', gameId] })
+    queryClient.invalidateQueries({ queryKey: factionKeys.graph(gameId) })
   }
   async function act(fn: () => Promise<unknown>) {
     await fn()
@@ -232,12 +243,15 @@ export function FactionPage() {
         onRemove={personId => act(() => factionsApi.removeMember(gameId, f.id, personId))}
       />
 
-      <FactionRelationships
+      <FactionLinks
         gameId={gameId}
-        outgoing={f.outgoing}
-        incoming={f.incoming}
+        factionId={f.id}
+        links={f.links}
+        otherFactions={otherFactions}
         isGm={isGm}
-        onSet={(otherId, value) => act(() => factionsApi.setRelationship(gameId, f.id, otherId, value))}
+        onCreate={body => act(() => factionsApi.createLink(gameId, body))}
+        onUpdate={(linkId, body) => act(() => factionsApi.updateLink(gameId, linkId, body))}
+        onDelete={linkId => act(() => factionsApi.deleteLink(gameId, linkId))}
       />
 
       <EntityNotes

@@ -2,6 +2,7 @@
 import { fetchJson } from './api'
 import type { EntityNoteDto, LinkedClockDto } from './api'
 import { prepareImageForUpload, uploadErrorMessage } from './imageUpload'
+import type { LinkColor } from '../components/factions/linkColors'
 
 export interface FactionSummaryDto {
   id: string
@@ -20,12 +21,26 @@ export interface FactionMemberDto {
   isHiddenFromPlayers: boolean
 }
 
-// One row of "how they see others" / "how others see them". value 0 = Neutral.
-export interface FactionRelationDto {
-  factionId: string
-  name: string
-  imageUrl: string | null
-  value: number
+// One link on a faction's page. direction is relative to that faction:
+// 'out' = this → other, 'in' = other → this.
+export interface FactionLinkDto {
+  id: string
+  otherFactionId: string
+  otherName: string
+  otherIsHidden: boolean
+  direction: 'out' | 'in'
+  label: string
+  color: LinkColor
+  isMutual: boolean
+  isHiddenFromPlayers: boolean
+}
+
+export interface FactionLinkInput {
+  fromFactionId: string
+  toFactionId: string
+  label: string
+  color: LinkColor
+  isMutual: boolean
   isHiddenFromPlayers: boolean
 }
 
@@ -39,8 +54,7 @@ export interface FactionDto {
   notes: EntityNoteDto[]
   linkedClocks: LinkedClockDto[]
   members: FactionMemberDto[]
-  outgoing: FactionRelationDto[]
-  incoming: FactionRelationDto[]
+  links: FactionLinkDto[]
   sheetId: string | null
 }
 
@@ -66,10 +80,18 @@ export interface FactionGraphNodeDto {
   y: number | null
 }
 
+// kind 'link': a faction→faction link (label/color set, value null; isHidden only ever true for the GM).
+// kind 'crew': crew status, from 'crew' to a faction (value set, label/color null).
 export interface FactionGraphEdgeDto {
+  id: string
+  kind: 'link' | 'crew'
   from: string
   to: string
-  value: number
+  value: number | null
+  label: string | null
+  color: LinkColor | null
+  isMutual: boolean
+  isHidden: boolean
 }
 
 export interface FactionGraphDto {
@@ -121,8 +143,13 @@ export const factionsApi = {
 
   setCrewStatus: (gameId: string, id: string, value: number) =>
     fetchJson<FactionDto>(`${base(gameId)}/${id}/crew-status`, json('PUT', { value })),
-  setRelationship: (gameId: string, fromId: string, toId: string, value: number) =>
-    fetchJson<void>(`${base(gameId)}/${fromId}/relationships/${toId}`, json('PUT', { value })),
+
+  createLink: (gameId: string, body: FactionLinkInput) =>
+    fetchJson<{ id: string }>(`${base(gameId)}/links`, json('POST', body)),
+  updateLink: (gameId: string, linkId: string, body: FactionLinkInput) =>
+    fetchJson<void>(`${base(gameId)}/links/${linkId}`, json('PUT', body)),
+  deleteLink: (gameId: string, linkId: string) =>
+    fetchJson<void>(`${base(gameId)}/links/${linkId}`, json('DELETE')),
 
   addMember: (gameId: string, id: string, personId: string) =>
     fetchJson<FactionDto>(`${base(gameId)}/${id}/members/${personId}`, json('POST')),

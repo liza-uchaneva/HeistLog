@@ -57,7 +57,7 @@ function buildModel(graph: FactionGraphDto, lastPositions: Map<string, { x: numb
       fy: placed ? n.y : null,
     }
   })
-  const links: MapLink[] = graph.edges.map(e => ({ source: e.from, target: e.to, from: e.from, to: e.to, value: e.value }))
+  const links: MapLink[] = graph.edges.map(e => ({ source: e.from, target: e.to, from: e.from, to: e.to, value: e.value ?? 0 }))
   return { nodes, links }
 }
 
