@@ -1,5 +1,6 @@
 // frontend/src/components/factions/FactionMap.tsx
-// The relationships map: factions and the crew as nodes, statuses as directed, coloured edges.
+// The relationships map: factions and the crew as nodes; GM-written links as coloured, labelled
+// curves (several per pair fan out), and the crew's status with each faction as red/green edges.
 // Layout: d3-force. Nodes the GM has placed are pinned at their saved position; the rest are
 // laid out around them. The GM drags nodes (saved on drop); everyone pans and zooms.
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -10,8 +11,9 @@ import {
   type Simulation, type SimulationLinkDatum, type SimulationNodeDatum,
 } from 'd3-force'
 import { factionKeys, factionsApi } from '../../services/factions'
-import type { FactionGraphDto } from '../../services/factions'
+import type { FactionGraphDto, FactionGraphEdgeDto } from '../../services/factions'
 import { formatStatus, statusColorVar } from './status'
+import { LINK_COLORS, linkColorVar } from './linkColors'
 
 interface MapNode extends SimulationNodeDatum {
   id: string
@@ -21,10 +23,17 @@ interface MapNode extends SimulationNodeDatum {
   isHidden: boolean
 }
 
-interface MapLink extends SimulationLinkDatum<MapNode> {
-  from: string
-  to: string
-  value: number
+// One force link per connected pair, however many edges it has, so a pair with five links
+// isn't pulled five times as hard.
+type MapLink = SimulationLinkDatum<MapNode>
+
+// An edge to draw, with its sideways bend (0 = straight). The bend is measured along the
+// perpendicular of the pair's canonical direction (lower id → higher id), so A→B and B→A
+// in the same pair fan apart instead of mirroring onto each other.
+interface MapEdge extends FactionGraphEdgeDto {
+  bend: number
+  canonFrom: string
+  canonTo: string
 }
 
 const HEIGHT = 520
@@ -38,6 +47,8 @@ const radius = (n: MapNode) => (n.isCrew ? CREW_R : FACTION_R)
 const edgeWidth = (v: number) => [0, 1.5, 3, 4.5][Math.min(3, Math.abs(v))]
 const arrowId = (v: number) => (v < 0 ? 'hl-arrow-neg' : 'hl-arrow-pos')
 const shortName = (s: string) => (s.length > 18 ? `${s.slice(0, 17)}…` : s)
+const shortLabel = (s: string) => (s.length > 24 ? `${s.slice(0, 23)}…` : s)
+const FAN_STEP = 34
 
 // Build simulation nodes/links from the server graph. Saved positions are pinned; unplaced
 // nodes start where they were last time (by id) so a refetch doesn't scramble the map.
@@ -57,8 +68,22 @@ function buildModel(graph: FactionGraphDto, lastPositions: Map<string, { x: numb
       fy: placed ? n.y : null,
     }
   })
-  const links: MapLink[] = graph.edges.map(e => ({ source: e.from, target: e.to, from: e.from, to: e.to, value: e.value ?? 0 }))
-  return { nodes, links }
+  // Group edges by unordered pair; within a group, crew first then by id, so the fan is stable.
+  const groups = new Map<string, FactionGraphEdgeDto[]>()
+  for (const e of graph.edges) {
+    const key = [e.from, e.to].sort().join('|')
+    groups.set(key, [...(groups.get(key) ?? []), e])
+  }
+  const links: MapLink[] = []
+  const edges: MapEdge[] = []
+  for (const [key, group] of groups) {
+    const [canonFrom, canonTo] = key.split('|')
+    links.push({ source: canonFrom, target: canonTo })
+    group.sort((a, b) => (a.kind === b.kind ? a.id.localeCompare(b.id) : a.kind === 'crew' ? -1 : 1))
+    group.forEach((e, i) => edges.push({ ...e, bend: (i - (group.length - 1) / 2) * FAN_STEP, canonFrom, canonTo }))
+  }
+  const byId = new Map(nodes.map(n => [n.id, n]))
+  return { nodes, links, edges, byId }
 }
 
 export function FactionMap({ gameId, isGm }: { gameId: string; isGm: boolean }) {
@@ -249,8 +274,7 @@ export function FactionMap({ gameId, isGm }: { gameId: string; isGm: boolean }) 
 
   // ── render ────────────────────────────────────────────────────────────────
   const nodes = model?.nodes ?? []
-  const links = model?.links ?? []
-  const pairs = new Set(links.map(l => `${l.from}|${l.to}`))
+  const edges = model?.edges ?? []
   const onlyCrew = nodes.length === 1
 
   return (
@@ -266,10 +290,14 @@ export function FactionMap({ gameId, isGm }: { gameId: string; isGm: boolean }) 
         onPointerCancel={e => { endPointer(e) }}
       >
         <defs>
-          {(['hl-arrow-neg', 'hl-arrow-pos'] as const).map(id => (
+          {[
+            ['hl-arrow-neg', 'var(--hl-red)'],
+            ['hl-arrow-pos', 'var(--hl-green)'],
+            ...LINK_COLORS.map(c => [`hl-arrow-${c}`, linkColorVar(c)]),
+          ].map(([id, fill]) => (
             <marker key={id} id={id} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9"
               markerUnits="userSpaceOnUse" orient="auto-start-reverse">
-              <path d="M0,0 L10,5 L0,10 z" style={{ fill: id === 'hl-arrow-neg' ? 'var(--hl-red)' : 'var(--hl-green)' }} />
+              <path d="M0,0 L10,5 L0,10 z" style={{ fill }} />
             </marker>
           ))}
           {nodes.filter(n => n.imageUrl).map(n => (
@@ -281,33 +309,72 @@ export function FactionMap({ gameId, isGm }: { gameId: string; isGm: boolean }) 
 
         <g transform={`translate(${v.tx},${v.ty}) scale(${v.k})`}>
           {/* Edges */}
-          {links.map(l => {
-            const s = l.source as MapNode
-            const t = l.target as MapNode
-            if (s.x == null || t.x == null || s.y == null || t.y == null) return null
-            const dx = t.x - s.x
-            const dy = t.y - s.y
-            const len = Math.hypot(dx, dy) || 1
-            // Both directions present → bend each to its own side so both show.
-            const bend = pairs.has(`${l.to}|${l.from}`) ? 30 : 0
-            const cx = (s.x + t.x) / 2 - (dy / len) * bend
-            const cy = (s.y + t.y) / 2 + (dx / len) * bend
+          {edges.map(e => {
+            const s = model!.byId.get(e.from)
+            const t = model!.byId.get(e.to)
+            const cs = model!.byId.get(e.canonFrom)
+            const ct = model!.byId.get(e.canonTo)
+            if (!s || !t || !cs || !ct || s.x == null || t.x == null || s.y == null || t.y == null) return null
+            if (cs.x == null || ct.x == null || cs.y == null || ct.y == null) return null
+            // Perpendicular of the canonical direction, shared by every edge in the pair.
+            const cdx = ct.x - cs.x
+            const cdy = ct.y - cs.y
+            const clen = Math.hypot(cdx, cdy) || 1
+            const cx = (s.x + t.x) / 2 - (cdy / clen) * e.bend
+            const cy = (s.y + t.y) / 2 + (cdx / clen) * e.bend
             // Stop the line at the target's edge so the arrowhead is visible.
             const ex = t.x - cx
             const ey = t.y - cy
             const el = Math.hypot(ex, ey) || 1
             const endX = t.x - (ex / el) * (radius(t) + 3)
             const endY = t.y - (ey / el) * (radius(t) + 3)
+            const path = `M${s.x},${s.y} Q${cx},${cy} ${endX},${endY}`
+
+            if (e.kind === 'crew') {
+              const v = e.value ?? 0
+              return (
+                <path
+                  key={e.id}
+                  d={path}
+                  fill="none"
+                  style={{ stroke: statusColorVar(v), strokeWidth: edgeWidth(v), opacity: 0.85 }}
+                  markerEnd={`url(#${arrowId(v)})`}
+                >
+                  <title>{`${s.name} → ${t.name}: ${formatStatus(v)}`}</title>
+                </path>
+              )
+            }
+
+            const color = linkColorVar(e.color)
+            const label = e.label ?? ''
+            // The curve's midpoint (t = 0.5 on the quadratic), where the label sits.
+            const mx = 0.25 * s.x + 0.5 * cx + 0.25 * endX
+            const my = 0.25 * s.y + 0.5 * cy + 0.25 * endY
             return (
-              <path
-                key={`${l.from}|${l.to}`}
-                d={`M${s.x},${s.y} Q${cx},${cy} ${endX},${endY}`}
-                fill="none"
-                style={{ stroke: statusColorVar(l.value), strokeWidth: edgeWidth(l.value), opacity: 0.85 }}
-                markerEnd={`url(#${arrowId(l.value)})`}
-              >
-                <title>{`${s.name} → ${t.name}: ${formatStatus(l.value)}`}</title>
-              </path>
+              <g key={e.id}>
+                <path
+                  d={path}
+                  fill="none"
+                  strokeDasharray={e.isHidden ? '5 4' : undefined}
+                  style={{ stroke: color, strokeWidth: 2, opacity: 0.85 }}
+                  markerEnd={e.isMutual ? undefined : `url(#hl-arrow-${e.color ?? 'grey'})`}
+                >
+                  <title>{`${s.name} ${e.isMutual ? '↔' : '→'} ${t.name}: ${label}${e.isHidden ? ' (hidden)' : ''}`}</title>
+                </path>
+                <text
+                  x={mx}
+                  y={my}
+                  dy="0.35em"
+                  textAnchor="middle"
+                  paintOrder="stroke"
+                  style={{
+                    fontSize: 10, fill: color, stroke: 'var(--hl-inset)', strokeWidth: 3,
+                    pointerEvents: 'none', fontStyle: e.isHidden ? 'italic' : undefined,
+                  }}
+                >
+                  {shortLabel(label)}
+                </text>
+              </g>
             )
           })}
 
