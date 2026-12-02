@@ -62,6 +62,8 @@ export interface FactionGraphNodeDto {
   imageUrl: string | null
   isCrew: boolean
   isHidden: boolean
+  x: number | null // GM-saved map position; null = not placed yet
+  y: number | null
 }
 
 export interface FactionGraphEdgeDto {
@@ -134,4 +136,7 @@ export const factionsApi = {
     fetchJson<FactionTemplateDto>(`${base(gameId)}/template`, json('PUT', { templateId })),
 
   getGraph: (gameId: string) => fetchJson<FactionGraphDto>(`${base(gameId)}/graph`),
+  // nodeId is "crew" or a faction id. GM only.
+  setMapPosition: (gameId: string, nodeId: string, x: number, y: number) =>
+    fetchJson<void>(`${base(gameId)}/map-position`, json('PUT', { nodeId, x, y })),
 }
