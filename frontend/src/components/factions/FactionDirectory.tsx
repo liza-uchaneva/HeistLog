@@ -1,13 +1,12 @@
 // frontend/src/components/factions/FactionDirectory.tsx
-// The Factions tab: a Directory | Map switch (Map comes later), the GM's template control and
-// create form, and the list of factions. Clicking a faction opens its page.
+// The Factions tab: the GM's template control and create form, and the list of factions.
+// Clicking a faction opens its page. (The relationships map has its own Map tab.)
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ClockDto } from '../../services/api'
 import { factionKeys, factionsApi } from '../../services/factions'
 import type { FactionDto } from '../../services/factions'
-import { FactionMap } from './FactionMap'
 import { FactionTemplateControl } from './FactionTemplateControl'
 import { StatusBadge } from './StatusBadge'
 
@@ -20,17 +19,6 @@ interface FactionDirectoryProps {
 export function FactionDirectory({ gameId, isGm, availableClocks }: FactionDirectoryProps) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-
-  // Directory | Map lives in the URL (?view=map) next to ?tab=factions.
-  const [searchParams, setSearchParams] = useSearchParams()
-  const view = searchParams.get('view') === 'map' ? 'map' : 'directory'
-  const setView = (next: 'directory' | 'map') =>
-    setSearchParams(prev => {
-      const p = new URLSearchParams(prev)
-      if (next === 'map') p.set('view', 'map')
-      else p.delete('view')
-      return p
-    }, { replace: true })
 
   const { data: factions = [], isLoading } = useQuery({
     queryKey: factionKeys.list(gameId),
@@ -117,25 +105,6 @@ export function FactionDirectory({ gameId, isGm, availableClocks }: FactionDirec
 
   return (
     <div className="bg-hl-surface border border-hl-border rounded px-3 py-2.5">
-      {/* Directory | Map */}
-      <div className="flex gap-1 text-[10px] mb-2">
-        {(['directory', 'map'] as const).map(v => (
-          <button
-            key={v}
-            type="button"
-            onClick={() => setView(v)}
-            className={`px-2 py-0.5 rounded cursor-pointer ${
-              view === v ? 'bg-hl-gold-bg border border-hl-gold-border text-hl-gold' : 'text-hl-muted hover:text-hl-text-2'
-            }`}
-          >
-            {v === 'directory' ? 'Directory' : 'Map'}
-          </button>
-        ))}
-      </div>
-
-      {view === 'map' && <FactionMap gameId={gameId} isGm={isGm} />}
-
-      {view === 'directory' && <>
       {isGm && <FactionTemplateControl gameId={gameId} />}
 
       {isGm && !showCreate && (
@@ -271,7 +240,6 @@ export function FactionDirectory({ gameId, isGm, availableClocks }: FactionDirec
           </button>
         ))}
       </div>
-      </>}
     </div>
   )
 }

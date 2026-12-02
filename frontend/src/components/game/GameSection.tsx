@@ -5,9 +5,10 @@ import type { GameDetailDto, PersonDto, PlaceDto } from '../../services/api'
 import { ClockList } from '../ClockList'
 import { EntityList } from '../EntityList'
 import { FactionDirectory } from '../factions/FactionDirectory'
+import { FactionMap } from '../factions/FactionMap'
 
-type Tab = 'clocks' | 'people' | 'places' | 'factions'
-const TABS: Tab[] = ['clocks', 'people', 'places', 'factions']
+type Tab = 'clocks' | 'people' | 'places' | 'map' | 'factions'
+const TABS: Tab[] = ['clocks', 'people', 'places', 'map', 'factions']
 
 interface GameSectionProps {
   game: GameDetailDto
@@ -23,12 +24,14 @@ export function GameSection({ game, gameId, isGm, currentUserId, gmUserId }: Gam
   // The open tab lives in the URL (?tab=…) so a faction page's back arrow can return to it.
   const [searchParams, setSearchParams] = useSearchParams()
   const tabParam = searchParams.get('tab') as Tab | null
-  const activeTab: Tab = tabParam && TABS.includes(tabParam) ? tabParam : 'clocks'
+  // Old links (?tab=factions&view=map) still open the map.
+  const legacyMap = tabParam === 'factions' && searchParams.get('view') === 'map'
+  const activeTab: Tab = legacyMap ? 'map' : tabParam && TABS.includes(tabParam) ? tabParam : 'clocks'
   const setActiveTab = (tab: Tab) =>
     setSearchParams(prev => {
       const next = new URLSearchParams(prev)
       next.set('tab', tab)
-      if (tab !== 'factions') next.delete('view')
+      next.delete('view')
       next.delete('person') // a focused card is a one-off, not sticky across tabs
       return next
     }, { replace: true })
@@ -101,6 +104,12 @@ export function GameSection({ game, gameId, isGm, currentUserId, gmUserId }: Gam
           }
         />
       )}
+      {activeTab === 'map' && (
+        <div className="bg-hl-surface border border-hl-border rounded px-3 py-2.5">
+          <FactionMap gameId={gameId} isGm={isGm} />
+        </div>
+      )}
+
       {activeTab === 'factions' && (
         <FactionDirectory gameId={gameId} isGm={isGm} availableClocks={game.clocks} />
       )}
