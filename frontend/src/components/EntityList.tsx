@@ -1,8 +1,13 @@
 // frontend/src/components/EntityList.tsx
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../services/api'
 import type { PersonDto, PlaceDto, ClockDto, EntityNoteDto } from '../services/api'
+import { factionKeys, factionsApi } from '../services/factions'
+import { linksApi } from '../services/links'
 import { EntityCard } from './EntityCard'
+import { EntityLinks } from './links/EntityLinks'
 
 type EntityDto = PersonDto | PlaceDto
 type EntityType = 'person' | 'place'
@@ -54,6 +59,44 @@ export function EntityList({
     setPreviewUrl(url)
     return () => URL.revokeObjectURL(url)
   }, [createImage])
+
+  // People: ?person=<id> (from a link or the map) opens that card expanded and scrolls to it.
+  const [searchParams] = useSearchParams()
+  const focusedId = entityType === 'person' ? searchParams.get('person') : null
+
+  // People: link targets for the GM's Links form, and refreshing after a link change.
+  const queryClient = useQueryClient()
+  const { data: factions = [] } = useQuery({
+    queryKey: factionKeys.list(gameId),
+    queryFn: () => factionsApi.list(gameId),
+    enabled: isGm && entityType === 'person',
+  })
+  const factionTargets = useMemo(() => factions.map(f => ({ id: f.id, name: f.name })), [factions])
+  async function linkAction(fn: () => Promise<unknown>) {
+    await fn()
+    queryClient.invalidateQueries({ queryKey: ['people', gameId] })
+    queryClient.invalidateQueries({ queryKey: factionKeys.list(gameId) })
+    queryClient.invalidateQueries({ queryKey: factionKeys.detailRoot(gameId) })
+    queryClient.invalidateQueries({ queryKey: factionKeys.graph(gameId) })
+  }
+  function linksSectionFor(entity: EntityDto) {
+    if (!('links' in entity)) return undefined
+    return (
+      <EntityLinks
+        gameId={gameId}
+        selfId={entity.id}
+        links={entity.links}
+        targets={{
+          factions: factionTargets,
+          people: entities.filter(p => p.id !== entity.id).map(p => ({ id: p.id, name: p.name })),
+        }}
+        isGm={isGm}
+        onCreate={body => linkAction(() => linksApi.create(gameId, body))}
+        onUpdate={(linkId, body) => linkAction(() => linksApi.update(gameId, linkId, body))}
+        onDelete={linkId => linkAction(() => linksApi.remove(gameId, linkId))}
+      />
+    )
+  }
 
   const label = entityType === 'person' ? 'Person' : 'Place'
   const plural = entityType === 'person' ? 'people' : 'places'
@@ -299,9 +342,18 @@ export function EntityList({
 
       {/* Entity list */}
       <div className="flex flex-col gap-2">
-        {entities.map(entity => (
-          <EntityCard key={entity.id} {...makeCardProps(entity)} />
-        ))}
+        {entities.map(entity => {
+          const focused = entity.id === focusedId
+          // A focused card gets its own key, so focusing it again while on this tab remounts it expanded.
+          return (
+            <EntityCard
+              key={focused ? `${entity.id}:focused` : entity.id}
+              {...makeCardProps(entity)}
+              linksSection={linksSectionFor(entity)}
+              focused={focused}
+            />
+          )
+        })}
       </div>
     </div>
   )

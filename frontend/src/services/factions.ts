@@ -2,7 +2,8 @@
 import { fetchJson } from './api'
 import type { EntityNoteDto, LinkedClockDto } from './api'
 import { prepareImageForUpload, uploadErrorMessage } from './imageUpload'
-import type { LinkColor } from '../components/factions/linkColors'
+import type { LinkColor } from '../components/links/linkColors'
+import type { EntityLinkDto } from './links'
 
 export interface FactionSummaryDto {
   id: string
@@ -22,29 +23,6 @@ export interface FactionMemberDto {
   isMembershipHidden: boolean  // only this membership is hidden
 }
 
-// One link on a faction's page. direction is relative to that faction:
-// 'out' = this → other, 'in' = other → this.
-export interface FactionLinkDto {
-  id: string
-  otherFactionId: string
-  otherName: string
-  otherIsHidden: boolean
-  direction: 'out' | 'in'
-  label: string
-  color: LinkColor
-  isMutual: boolean
-  isHiddenFromPlayers: boolean
-}
-
-export interface FactionLinkInput {
-  fromFactionId: string
-  toFactionId: string
-  label: string
-  color: LinkColor
-  isMutual: boolean
-  isHiddenFromPlayers: boolean
-}
-
 export interface FactionDto {
   id: string
   name: string
@@ -55,7 +33,7 @@ export interface FactionDto {
   notes: EntityNoteDto[]
   linkedClocks: LinkedClockDto[]
   members: FactionMemberDto[]
-  links: FactionLinkDto[]
+  links: EntityLinkDto[]
   sheetId: string | null
 }
 
@@ -145,12 +123,6 @@ export const factionsApi = {
   setCrewStatus: (gameId: string, id: string, value: number) =>
     fetchJson<FactionDto>(`${base(gameId)}/${id}/crew-status`, json('PUT', { value })),
 
-  createLink: (gameId: string, body: FactionLinkInput) =>
-    fetchJson<{ id: string }>(`${base(gameId)}/links`, json('POST', body)),
-  updateLink: (gameId: string, linkId: string, body: FactionLinkInput) =>
-    fetchJson<void>(`${base(gameId)}/links/${linkId}`, json('PUT', body)),
-  deleteLink: (gameId: string, linkId: string) =>
-    fetchJson<void>(`${base(gameId)}/links/${linkId}`, json('DELETE')),
 
   addMember: (gameId: string, id: string, personId: string) =>
     fetchJson<FactionDto>(`${base(gameId)}/${id}/members/${personId}`, json('POST')),

@@ -1,4 +1,4 @@
-// frontend/src/components/factions/linkColors.ts
+// frontend/src/components/links/linkColors.ts
 // The fixed palette for faction links (the server accepts exactly these names).
 
 export const LINK_COLORS = ['red', 'amber', 'green', 'blue', 'purple', 'grey'] as const

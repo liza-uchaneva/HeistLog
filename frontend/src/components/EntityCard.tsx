@@ -1,5 +1,5 @@
 // frontend/src/components/EntityCard.tsx
-import { useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { PersonDto, PlaceDto, EntityNoteDto, ClockDto } from '../services/api'
 import { ClockFace } from './ClockFace'
 import { EntityImageModal } from './EntityImageModal'
@@ -28,14 +28,20 @@ interface EntityCardProps {
   onLinkClock: (clockId: string) => Promise<EntityDto>
   onUnlinkClock: (clockId: string) => Promise<EntityDto>
   onEditSave: (name: string, description: string | null) => Promise<EntityDto>
+  linksSection?: ReactNode // people only: the Links list, shown when expanded
+  focused?: boolean        // opened from a link or the map: start expanded and scroll into view
 }
 
 export function EntityCard({
   entity, entityType, gameId, isGm, currentUserId, gmUserId, availableClocks,
   onUpdate, onDelete, onUploadImage, onDeleteImage, onToggleVisibility,
-  onAddNote, onDeleteNote, onLinkClock, onUnlinkClock, onEditSave,
+  onAddNote, onDeleteNote, onLinkClock, onUnlinkClock, onEditSave, linksSection, focused,
 }: EntityCardProps) {
-  const [expanded, setExpanded] = useState(false)
+  const [expanded, setExpanded] = useState(focused ?? false)
+  const cardRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (focused) cardRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }, [focused])
   const [editing, setEditing] = useState(false)
   const [editName, setEditName] = useState(entity.name)
   const [editDesc, setEditDesc] = useState(entity.description ?? '')
@@ -73,7 +79,7 @@ export function EntityCard({
 
   return (
     <>
-      <div className={`rounded ${cardBorder} bg-hl-surface`}>
+      <div ref={cardRef} className={`rounded ${cardBorder} bg-hl-surface ${focused ? 'ring-1 ring-hl-gold-border' : ''}`}>
         {/* collapsed header */}
         <div
           className="flex items-start gap-2.5 px-3 py-2.5 cursor-pointer"
@@ -216,6 +222,8 @@ export function EntityCard({
               onLink={handleLinkClock}
               onUnlink={handleUnlinkClock}
             />
+
+            {linksSection}
 
             <EntityNotes
               notes={entity.notes}

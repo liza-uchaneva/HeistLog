@@ -1,22 +1,30 @@
-// frontend/src/components/factions/FactionLinks.tsx
-// Every link touching this faction, in and out. The GM adds, edits and deletes them here;
-// players see the same list without controls (the server already left out hidden links).
+// frontend/src/components/links/EntityLinks.tsx
+// Every link touching one person or faction, in and out. Used on the faction page and on person
+// cards. The GM adds, edits and deletes links here; players see the same list without controls
+// (the server already left out hidden links).
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import type { FactionLinkDto, FactionLinkInput } from '../../services/factions'
+import type { EntityLinkDto, EntityLinkInput } from '../../services/links'
 import { useConfirm } from '../../hooks/useConfirm'
 import { LINK_COLORS, linkColorVar, type LinkColor } from './linkColors'
+import { entityHref } from './entityHref'
 
-interface FactionLinksProps {
+export interface LinkTargets {
+  factions: { id: string; name: string }[]
+  people: { id: string; name: string }[]
+}
+
+interface EntityLinksProps {
   gameId: string
-  factionId: string
-  links: FactionLinkDto[]
-  otherFactions: { id: string; name: string }[]
+  selfId: string
+  links: EntityLinkDto[]
+  targets: LinkTargets // the caller leaves selfId out
   isGm: boolean
-  onCreate: (body: FactionLinkInput) => Promise<void>
-  onUpdate: (linkId: string, body: FactionLinkInput) => Promise<void>
+  onCreate: (body: EntityLinkInput) => Promise<void>
+  onUpdate: (linkId: string, body: EntityLinkInput) => Promise<void>
   onDelete: (linkId: string) => Promise<void>
 }
+
 
 // What the form edits: always relative to this faction.
 interface Draft {
@@ -31,17 +39,18 @@ interface Draft {
 const inputClass =
   'bg-hl-surface border border-hl-border rounded px-2 py-1 text-hl-text text-[11px] outline-none focus:border-hl-border-mid'
 
-export function FactionLinks({
-  gameId, factionId, links, otherFactions, isGm, onCreate, onUpdate, onDelete,
-}: FactionLinksProps) {
+export function EntityLinks({
+  gameId, selfId, links, targets, isGm, onCreate, onUpdate, onDelete,
+}: EntityLinksProps) {
+  const hasTargets = targets.factions.length + targets.people.length > 0
   // null = no form open; 'new' = adding; otherwise the id of the link being edited.
   const [editing, setEditing] = useState<string | null>(null)
   const { confirm, confirmDialog } = useConfirm()
 
-  function toInput(d: Draft): FactionLinkInput {
+  function toInput(d: Draft): EntityLinkInput {
     return {
-      fromFactionId: d.direction === 'out' ? factionId : d.otherId,
-      toFactionId: d.direction === 'out' ? d.otherId : factionId,
+      fromId: d.direction === 'out' ? selfId : d.otherId,
+      toId: d.direction === 'out' ? d.otherId : selfId,
       label: d.label.trim(),
       color: d.color,
       isMutual: d.isMutual,
@@ -49,9 +58,9 @@ export function FactionLinks({
     }
   }
 
-  const otherName = (l: FactionLinkDto) => (
+  const otherName = (l: EntityLinkDto) => (
     <Link
-      to={`/game/${gameId}/factions/${l.otherFactionId}`}
+      to={entityHref(gameId, l.otherKind, l.otherId)}
       className={`hover:underline ${l.otherIsHidden ? 'text-hl-muted' : 'text-hl-text-2'}`}
     >
       {l.otherName}
@@ -63,7 +72,7 @@ export function FactionLinks({
     <div>
       <div className="flex items-center justify-between mb-1.5">
         <div className="text-hl-muted text-[9px] uppercase tracking-[1px]">Links</div>
-        {isGm && editing === null && otherFactions.length > 0 && (
+        {isGm && editing === null && hasTargets && (
           <button
             type="button"
             onClick={() => setEditing('new')}
@@ -76,7 +85,7 @@ export function FactionLinks({
 
       {links.length === 0 && editing !== 'new' && (
         <div className="text-hl-border-mid text-[10px]">
-          {isGm && otherFactions.length === 0 ? 'Create another faction to link to.' : 'No links yet.'}
+          {isGm && !hasTargets ? 'Nothing to link to yet.' : 'No links yet.'}
         </div>
       )}
 
@@ -86,10 +95,10 @@ export function FactionLinks({
             <LinkForm
               key={l.id}
               initial={{
-                otherId: l.otherFactionId, direction: l.direction, label: l.label,
+                otherId: l.otherId, direction: l.direction, label: l.label,
                 color: l.color, isMutual: l.isMutual, isHidden: l.isHiddenFromPlayers,
               }}
-              otherFactions={otherFactions}
+              targets={targets}
               onSave={async d => { await onUpdate(l.id, toInput(d)); setEditing(null) }}
               onCancel={() => setEditing(null)}
             />
@@ -150,8 +159,8 @@ export function FactionLinks({
       {editing === 'new' && (
         <div className="mt-1.5">
           <LinkForm
-            initial={{ otherId: otherFactions[0]?.id ?? '', direction: 'out', label: '', color: 'grey', isMutual: false, isHidden: false }}
-            otherFactions={otherFactions}
+            initial={{ otherId: targets.factions[0]?.id ?? targets.people[0]?.id ?? '', direction: 'out', label: '', color: 'grey', isMutual: false, isHidden: false }}
+            targets={targets}
             onSave={async d => { await onCreate(toInput(d)); setEditing(null) }}
             onCancel={() => setEditing(null)}
           />
@@ -162,9 +171,9 @@ export function FactionLinks({
   )
 }
 
-function LinkForm({ initial, otherFactions, onSave, onCancel }: {
+function LinkForm({ initial, targets, onSave, onCancel }: {
   initial: Draft
-  otherFactions: { id: string; name: string }[]
+  targets: LinkTargets
   onSave: (d: Draft) => Promise<void>
   onCancel: () => void
 }) {
@@ -199,10 +208,19 @@ function LinkForm({ initial, otherFactions, onSave, onCancel }: {
         <select
           value={d.otherId}
           onChange={e => set({ otherId: e.target.value })}
-          aria-label="Other faction"
+          aria-label="Linked to"
           className={`${inputClass} flex-1 min-w-[8rem]`}
         >
-          {otherFactions.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
+          {targets.factions.length > 0 && (
+            <optgroup label="Factions">
+              {targets.factions.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
+            </optgroup>
+          )}
+          {targets.people.length > 0 && (
+            <optgroup label="People">
+              {targets.people.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
+            </optgroup>
+          )}
         </select>
       </div>
       <input

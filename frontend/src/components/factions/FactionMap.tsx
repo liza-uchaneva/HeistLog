@@ -13,7 +13,7 @@ import {
 import { factionKeys, factionsApi } from '../../services/factions'
 import type { FactionGraphDto, FactionGraphEdgeDto } from '../../services/factions'
 import { formatStatus, statusColorVar } from './status'
-import { LINK_COLORS, linkColorVar } from './linkColors'
+import { LINK_COLORS, linkColorVar } from '../links/linkColors'
 
 interface MapNode extends SimulationNodeDatum {
   id: string

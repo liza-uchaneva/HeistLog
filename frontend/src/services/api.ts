@@ -1,5 +1,6 @@
 // frontend/src/services/api.ts
 import { prepareImageForUpload, uploadErrorMessage } from './imageUpload'
+import type { EntityLinkDto } from './links'
 import type { FactionBadge } from './factions'
 
 export interface UserDto {
@@ -79,6 +80,7 @@ export interface PersonDto {
   notes: EntityNoteDto[]
   linkedClocks: LinkedClockDto[]
   factions: FactionBadge[]
+  links: EntityLinkDto[]
 }
 
 export interface PlaceDto {

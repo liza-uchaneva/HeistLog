@@ -17,7 +17,8 @@ import { LinkedClocksPanel } from '../components/LinkedClocksPanel'
 import { StatusBadge } from '../components/factions/StatusBadge'
 import { StatusPicker } from '../components/factions/StatusPicker'
 import { FactionMembers } from '../components/factions/FactionMembers'
-import { FactionLinks } from '../components/factions/FactionLinks'
+import { EntityLinks, type LinkTargets } from '../components/links/EntityLinks'
+import { linksApi } from '../services/links'
 
 export function FactionPage() {
   const { id, factionId } = useParams<{ id: string; factionId: string }>()
@@ -48,10 +49,10 @@ export function FactionPage() {
     queryFn: () => factionsApi.list(gameId),
     enabled: isGm,
   })
-  const otherFactions = useMemo(
-    () => allFactions.filter(o => o.id !== factionId).map(o => ({ id: o.id, name: o.name })),
-    [allFactions, factionId]
-  )
+  const linkTargets = useMemo<LinkTargets>(() => ({
+    factions: allFactions.filter(o => o.id !== factionId).map(o => ({ id: o.id, name: o.name })),
+    people: people.map(p => ({ id: p.id, name: p.name })),
+  }), [allFactions, people, factionId])
 
   const { data: sheet } = useQuery({
     queryKey: ['sheet', gameId, faction?.sheetId],
@@ -244,15 +245,15 @@ export function FactionPage() {
         onToggleHidden={(personId, hidden) => act(() => factionsApi.setMemberHidden(gameId, f.id, personId, hidden))}
       />
 
-      <FactionLinks
+      <EntityLinks
         gameId={gameId}
-        factionId={f.id}
+        selfId={f.id}
         links={f.links}
-        otherFactions={otherFactions}
+        targets={linkTargets}
         isGm={isGm}
-        onCreate={body => act(() => factionsApi.createLink(gameId, body))}
-        onUpdate={(linkId, body) => act(() => factionsApi.updateLink(gameId, linkId, body))}
-        onDelete={linkId => act(() => factionsApi.deleteLink(gameId, linkId))}
+        onCreate={body => act(() => linksApi.create(gameId, body))}
+        onUpdate={(linkId, body) => act(() => linksApi.update(gameId, linkId, body))}
+        onDelete={linkId => act(() => linksApi.remove(gameId, linkId))}
       />
 
       <EntityNotes
