@@ -24,6 +24,26 @@ public class SheetService(AppDbContext db, ISchemaParser parser, IFieldPathResol
         if (!ok) throw new UnauthorizedAccessException();
     }
 
+    private Task<bool> IsGmAsync(Guid gameId, string userId) =>
+        db.GameParticipants.AnyAsync(p => p.GameId == gameId && p.UserId == userId && p.Role == GameRole.GM);
+
+    // Ids (as OwnerId strings) of the hidden factions in a game.
+    private async Task<HashSet<string>> HiddenFactionOwnerIdsAsync(Guid gameId) =>
+        (await db.GameEntities.OfType<Faction>()
+            .Where(f => f.GameId == gameId && f.IsHiddenFromPlayers)
+            .Select(f => f.Id)
+            .ToListAsync())
+        .Select(id => id.ToString())
+        .ToHashSet();
+
+    // A hidden faction's sheet does not exist as far as a non-GM is concerned.
+    private async Task EnsureVisibleAsync(SheetInstance inst, bool isGm)
+    {
+        if (isGm || inst.OwnerType != "faction" || inst.OwnerId is null) return;
+        if ((await HiddenFactionOwnerIdsAsync(inst.GameId)).Contains(inst.OwnerId))
+            throw new KeyNotFoundException();
+    }
+
     private async Task<SheetInstance> GetInstanceEntityAsync(Guid gameId, Guid instanceId, bool withValues, bool withNotes = false)
     {
         var query = db.SheetInstances.Include(i => i.Template).AsQueryable();
@@ -182,18 +202,22 @@ public class SheetService(AppDbContext db, ISchemaParser parser, IFieldPathResol
     public async Task<IReadOnlyList<SheetInstanceSummaryDto>> ListInstancesAsync(Guid gameId, string userId)
     {
         await EnsureParticipantAsync(gameId, userId);
-        return await db.SheetInstances
+        var list = await db.SheetInstances
             .Where(i => i.GameId == gameId)
             .OrderBy(i => i.CreatedAt)
             .Select(i => new SheetInstanceSummaryDto(
                 i.Id, i.Template.Name, i.OwnerType, i.OwnerId, i.PlayersCanEdit))
             .ToListAsync();
+        if (await IsGmAsync(gameId, userId)) return list;
+        var hidden = await HiddenFactionOwnerIdsAsync(gameId);
+        return list.Where(i => !(i.OwnerType == "faction" && i.OwnerId != null && hidden.Contains(i.OwnerId))).ToList();
     }
 
     public async Task<SheetInstanceDto> GetInstanceAsync(Guid gameId, Guid instanceId, string userId)
     {
         await EnsureParticipantAsync(gameId, userId);
         var inst = await GetInstanceEntityAsync(gameId, instanceId, withValues: true, withNotes: true);
+        await EnsureVisibleAsync(inst, await IsGmAsync(gameId, userId));
         var values = inst.Values.Select(ToValueDto).ToList();
         var notes = FilterNotes(inst.Notes, userId);
         return ToDto(inst, inst.Template.Name, values, notes);
@@ -223,6 +247,8 @@ public class SheetService(AppDbContext db, ISchemaParser parser, IFieldPathResol
     {
         await EnsureGmAsync(gameId, userId);
         var inst = await GetInstanceEntityAsync(gameId, instanceId, withValues: false);
+        if (inst.OwnerType == "faction")
+            throw new ArgumentException("Only the GM can edit a faction's sheet.");
         inst.PlayersCanEdit = value;
         await db.SaveChangesAsync();
         return value;
@@ -237,9 +263,13 @@ public class SheetService(AppDbContext db, ISchemaParser parser, IFieldPathResol
         var isGm = await db.GameParticipants
             .AnyAsync(p => p.GameId == gameId && p.UserId == userId && p.Role == GameRole.GM);
 
-        var canEdit = inst.OwnerType == "crew"
-            ? (isGm || inst.PlayersCanEdit)
-            : inst.OwnerId == userId;          // character sheet: only the owning player (GM is read-only)
+        await EnsureVisibleAsync(inst, isGm);
+        var canEdit = inst.OwnerType switch
+        {
+            "crew" => isGm || inst.PlayersCanEdit,
+            "faction" => isGm,
+            _ => inst.OwnerId == userId,       // character sheet: only the owning player (GM is read-only)
+        };
         if (!canEdit) throw new UnauthorizedAccessException();
 
         var schema = parser.FromJson(inst.TemplateSchemaSnapshot);
@@ -289,11 +319,66 @@ public class SheetService(AppDbContext db, ISchemaParser parser, IFieldPathResol
         new(i.Id, i.GameId, i.TemplateId, templateName, i.OwnerType, i.OwnerId, i.PlayersCanEdit,
             i.TemplateSchemaSnapshot, values, notes);
 
+    // ── faction sheets ───────────────────────────────────────────────────────
+
+    public async Task<Guid> CreateFactionSheetAsync(Guid gameId, string userId, Guid templateId, Guid factionId)
+    {
+        await EnsureGmAsync(gameId, userId);
+        var dto = await CreateInstanceCoreAsync(
+            gameId, userId, templateId, "faction", factionId.ToString(), initialValues: null, playersCanEdit: false);
+        return dto.Id;
+    }
+
+    public async Task ApplyFactionTemplateAsync(Guid gameId, string userId, Guid templateId)
+    {
+        await EnsureGmAsync(gameId, userId);
+        var template = await db.SheetTemplates.FirstOrDefaultAsync(t => t.Id == templateId && !t.IsDeleted)
+            ?? throw new KeyNotFoundException();
+        var schema = parser.FromJson(template.SchemaJson);
+
+        var factionIds = await db.GameEntities.OfType<Faction>()
+            .Where(f => f.GameId == gameId)
+            .Select(f => f.Id)
+            .ToListAsync();
+        var sheets = await db.SheetInstances
+            .Include(i => i.Values)
+            .Where(i => i.GameId == gameId && i.OwnerType == "faction")
+            .ToListAsync();
+
+        foreach (var sheet in sheets)
+        {
+            sheet.TemplateId = template.Id;
+            sheet.TemplateSchemaSnapshot = template.SchemaJson;
+            foreach (var v in sheet.Values.ToList())
+            {
+                using var doc = JsonDocument.Parse(v.ValueJson);
+                if (resolver.Validate(schema, v.FieldPath, doc.RootElement.Clone()) != null)
+                    db.SheetValues.Remove(v);
+            }
+        }
+        await db.SaveChangesAsync();
+
+        var withSheet = sheets.Select(s => s.OwnerId).ToHashSet();
+        foreach (var id in factionIds.Where(id => !withSheet.Contains(id.ToString())))
+            await CreateInstanceCoreAsync(gameId, userId, template.Id, "faction", id.ToString(), null, false);
+    }
+
+    public async Task<bool> IsGmOnlySheetAsync(Guid gameId, Guid instanceId)
+    {
+        var inst = await db.SheetInstances
+            .Where(i => i.GameId == gameId && i.Id == instanceId)
+            .Select(i => new { i.OwnerType, i.OwnerId })
+            .FirstOrDefaultAsync();
+        if (inst is null || inst.OwnerType != "faction" || inst.OwnerId is null) return false;
+        return (await HiddenFactionOwnerIdsAsync(gameId)).Contains(inst.OwnerId);
+    }
+
     public async Task<EntityNoteDto> AddNoteAsync(
         Guid gameId, Guid instanceId, string userId, string content, string visibility)
     {
         await EnsureParticipantAsync(gameId, userId);
-        _ = await GetInstanceEntityAsync(gameId, instanceId, withValues: false);   // ensures instance is in this game
+        var inst = await GetInstanceEntityAsync(gameId, instanceId, withValues: false);   // ensures instance is in this game
+        await EnsureVisibleAsync(inst, await IsGmAsync(gameId, userId));
 
         if (!Enum.TryParse<NoteVisibility>(visibility, ignoreCase: true, out var vis))
             throw new ArgumentException($"Invalid visibility: {visibility}");
@@ -321,7 +406,8 @@ public class SheetService(AppDbContext db, ISchemaParser parser, IFieldPathResol
         Guid gameId, Guid instanceId, Guid noteId, string userId)
     {
         await EnsureParticipantAsync(gameId, userId);
-        _ = await GetInstanceEntityAsync(gameId, instanceId, withValues: false);   // ensures instance is in this game
+        var inst = await GetInstanceEntityAsync(gameId, instanceId, withValues: false);   // ensures instance is in this game
+        await EnsureVisibleAsync(inst, await IsGmAsync(gameId, userId));
 
         var isGm = await db.GameParticipants
             .AnyAsync(p => p.GameId == gameId && p.UserId == userId && p.Role == GameRole.GM);

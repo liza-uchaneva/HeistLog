@@ -20,13 +20,8 @@ public class EntityService(AppDbContext db) : IEntityService
         if (!isGm) throw new UnauthorizedAccessException();
     }
 
-    private async Task<(bool isParticipant, bool isGm)> GetRoleAsync(Guid gameId, string userId)
-    {
-        var participant = await db.GameParticipants
-            .FirstOrDefaultAsync(p => p.GameId == gameId && p.UserId == userId);
-        if (participant == null) return (false, false);
-        return (true, participant.Role == GameRole.GM);
-    }
+    private Task<(bool isParticipant, bool isGm)> GetRoleAsync(Guid gameId, string userId)
+        => EntityHelpers.GetRoleAsync(db, gameId, userId);
 
     private async Task<T> GetEntityInGameAsync<T>(Guid gameId, Guid entityId) where T : GameEntity
     {
@@ -36,37 +31,34 @@ public class EntityService(AppDbContext db) : IEntityService
                 .ThenInclude(n => n.Author)
             .Include(e => e.ClockLinks)
                 .ThenInclude(cl => cl.Clock)
-            .FirstOrDefaultAsync(e => e.Id == entityId && e.GameId == gameId);
-        return entity ?? throw new KeyNotFoundException($"Entity {entityId} not in game {gameId}");
+            .FirstOrDefaultAsync(e => e.Id == entityId && e.GameId == gameId)
+            ?? throw new KeyNotFoundException($"Entity {entityId} not in game {gameId}");
+        if (entity is Person person)
+            await db.Entry(person).Collection(x => x.Memberships).Query().Include(m => m.Faction).LoadAsync();
+        return entity;
     }
 
     private static IReadOnlyList<EntityNoteDto> FilterNotes(
-        IEnumerable<EntityNote> notes, string userId, bool isGm)
-        => notes
-            .Where(n =>
-                n.Visibility == NoteVisibility.Public ||
-                (n.Visibility == NoteVisibility.Personal && n.AuthorId == userId))
-            .OrderBy(n => n.CreatedAt)
-            .Select(n => new EntityNoteDto(
-                n.Id, n.Content, n.Visibility.ToString(),
-                n.AuthorId, n.Author.DisplayName, n.CreatedAt))
-            .ToList()
-            .AsReadOnly();
+        IEnumerable<EntityNote> notes, string userId, bool isGm) => EntityHelpers.FilterNotes(notes, userId);
 
     private static IReadOnlyList<LinkedClockDto> MapClocks(IEnumerable<EntityClockLink> links, bool isGm)
-        => links
-            .Where(l => isGm || l.Clock.IsVisibleToPlayers)
-            .Select(l => new LinkedClockDto(
-                l.Clock.Id, l.Clock.Name, l.Clock.CurrentValue, l.Clock.SegmentCount, l.Clock.IsTemporary))
-            .ToList()
-            .AsReadOnly();
+        => EntityHelpers.MapClocks(links, isGm);
 
     private static PersonDto ToPersonDto(GameEntity e, string userId, bool isGm) => new(
         e.Id, e.Name, e.Description,
         e.ImagePath != null ? $"/{e.ImagePath}" : null,
         e.IsHiddenFromPlayers,
         FilterNotes(e.Notes, userId, isGm),
-        MapClocks(e.ClockLinks, isGm));
+        MapClocks(e.ClockLinks, isGm),
+        FactionBadges((Person)e, isGm));
+
+    // Badges for the factions a person belongs to; a non-GM never sees a hidden faction's badge.
+    private static IReadOnlyList<FactionBadgeDto> FactionBadges(Person p, bool isGm)
+        => p.Memberships
+            .Where(m => isGm || !m.Faction.IsHiddenFromPlayers)
+            .OrderBy(m => m.Faction.Name)
+            .Select(m => new FactionBadgeDto(m.FactionId, m.Faction.Name, EntityHelpers.ImageUrl(m.Faction)))
+            .ToList();
 
     private static PlaceDto ToPlaceDto(GameEntity e, string userId, bool isGm) => new(
         e.Id, e.Name, e.Description,
@@ -81,28 +73,7 @@ public class EntityService(AppDbContext db) : IEntityService
         var entity = await db.GameEntities
             .FirstOrDefaultAsync(e => e.Id == entityId && e.GameId == gameId)
             ?? throw new KeyNotFoundException();
-
-        var uploadsDir = Path.Combine(_contentRootPath, "uploads", gameId.ToString());
-        Directory.CreateDirectory(uploadsDir);
-
-        var fileName = $"{entityId}{extension}";
-        var filePath = Path.Combine(uploadsDir, fileName);
-        var oldImagePath = entity.ImagePath;
-
-        // Write new file first
-        await using var fs = File.Create(filePath);
-        await imageStream.CopyToAsync(fs);
-
-        // Update DB only after write succeeds
-        entity.ImagePath = $"uploads/{gameId}/{fileName}";
-        await db.SaveChangesAsync();
-
-        // Delete old file only after DB is committed, and only if it's a different path
-        if (oldImagePath != null && oldImagePath != entity.ImagePath)
-        {
-            var oldFile = Path.Combine(_contentRootPath, oldImagePath);
-            if (File.Exists(oldFile)) File.Delete(oldFile);
-        }
+        await EntityHelpers.WriteImageAsync(db, _contentRootPath, entity, imageStream, extension);
     }
 
     // ── People ────────────────────────────────────────────────────────────────
@@ -114,6 +85,7 @@ public class EntityService(AppDbContext db) : IEntityService
 
         var query = db.GameEntities.OfType<Person>()
             .Where(e => e.GameId == gameId)
+            .Include(e => e.Memberships).ThenInclude(m => m.Faction)
             .Include(e => e.Notes).ThenInclude(n => n.Author)
             .Include(e => e.ClockLinks).ThenInclude(cl => cl.Clock)
             .AsQueryable();
@@ -207,6 +179,9 @@ public class EntityService(AppDbContext db) : IEntityService
             GmView: ToPersonDto(entity, userId, isGm: true),
             PlayerView: ToPersonDto(entity, "", isGm: false));
     }
+
+    public async Task<PersonDto> GetPersonPlayerViewAsync(Guid gameId, Guid entityId)
+        => ToPersonDto(await GetEntityInGameAsync<Person>(gameId, entityId), "", isGm: false);
 
     public async Task<PersonClockResult> UnlinkClockFromPersonAsync(
         Guid gameId, Guid entityId, Guid clockId, string userId)
@@ -350,8 +325,9 @@ public class EntityService(AppDbContext db) : IEntityService
     public async Task<bool> DeleteEntityAsync(Guid gameId, Guid entityId, string userId)
     {
         await EnsureGmAsync(gameId, userId);
+        // Factions are deleted through FactionService, which also removes their sheet.
         var entity = await db.GameEntities
-            .FirstOrDefaultAsync(e => e.Id == entityId && e.GameId == gameId)
+            .FirstOrDefaultAsync(e => e.Id == entityId && e.GameId == gameId && !(e is Faction))
             ?? throw new KeyNotFoundException();
         var wasVisible = !entity.IsHiddenFromPlayers;
         if (entity.ImagePath != null)
@@ -367,11 +343,15 @@ public class EntityService(AppDbContext db) : IEntityService
     public async Task<EntityNoteDto> AddNoteAsync(
         Guid gameId, Guid entityId, string userId, string content, string visibility)
     {
-        var (isParticipant, _) = await GetRoleAsync(gameId, userId);
+        var (isParticipant, isGm) = await GetRoleAsync(gameId, userId);
         if (!isParticipant) throw new UnauthorizedAccessException();
 
-        _ = await db.GameEntities.FirstOrDefaultAsync(e => e.Id == entityId && e.GameId == gameId)
+        // People/places routes never reach factions (they have their own), and players never
+        // reach a hidden entity.
+        var entity = await db.GameEntities
+            .FirstOrDefaultAsync(e => e.Id == entityId && e.GameId == gameId && !(e is Faction))
             ?? throw new KeyNotFoundException();
+        if (entity.IsHiddenFromPlayers && !isGm) throw new KeyNotFoundException();
 
         if (!Enum.TryParse<NoteVisibility>(visibility, ignoreCase: true, out var vis))
             throw new ArgumentException($"Invalid visibility: {visibility}");

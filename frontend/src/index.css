@@ -51,11 +51,6 @@
   --hl-green:        oklch(70% 0.095 141);  /* #7fb07a  faded moss green      */
   --hl-purple:       oklch(64% 0.090 293);  /* #9a86c8  dusty violet          */
 
-  /* ── Observer badge (desaturated violet) ─────────────────── */
-  --hl-observer-bg:     oklch(23% 0.030 278);  /* #1a1a2e */
-  --hl-observer-text:   oklch(64% 0.045 278);  /* #8888c0 */
-  --hl-observer-border: oklch(36% 0.058 275);  /* #3a3a60 */
-
   /* ── Entity card personal-notes tint ─────────────────────── */
   --hl-entity-bg:     oklch(22% 0.028 278);  /* #181828 */
   --hl-entity-border: oklch(26% 0.045 278);  /* #20203a */

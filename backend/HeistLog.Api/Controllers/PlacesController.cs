@@ -39,8 +39,7 @@ public class PlacesController(IEntityService entityService, IHubContext<GameHub>
             if (!dto.IsHiddenFromPlayers)
             {
                 await Task.WhenAll(
-                    hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PlaceAdded", dto),
-                    hub.Clients.Group(ObserversGroup(gameId)).SendAsync("PlaceAdded", dto));
+                    hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PlaceAdded", dto));
             }
             return CreatedAtAction(nameof(Create), new { gameId }, dto);
         }
@@ -59,8 +58,7 @@ public class PlacesController(IEntityService entityService, IHubContext<GameHub>
             if (!dto.IsHiddenFromPlayers)
             {
                 await Task.WhenAll(
-                    hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PlaceUpdated", dto),
-                    hub.Clients.Group(ObserversGroup(gameId)).SendAsync("PlaceUpdated", dto));
+                    hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PlaceUpdated", dto));
             }
             return Ok(dto);
         }
@@ -78,8 +76,7 @@ public class PlacesController(IEntityService entityService, IHubContext<GameHub>
             if (wasVisible)
             {
                 await Task.WhenAll(
-                    hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PlaceRemoved", id),
-                    hub.Clients.Group(ObserversGroup(gameId)).SendAsync("PlaceRemoved", id));
+                    hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PlaceRemoved", id));
             }
             return NoContent();
         }
@@ -101,14 +98,12 @@ public class PlacesController(IEntityService entityService, IHubContext<GameHub>
             if (!dto.IsHiddenFromPlayers && result.WasHidden)
             {
                 await Task.WhenAll(
-                    hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PlaceAdded", dto),
-                    hub.Clients.Group(ObserversGroup(gameId)).SendAsync("PlaceAdded", dto));
+                    hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PlaceAdded", dto));
             }
             else if (dto.IsHiddenFromPlayers && !result.WasHidden)
             {
                 await Task.WhenAll(
-                    hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PlaceRemoved", id),
-                    hub.Clients.Group(ObserversGroup(gameId)).SendAsync("PlaceRemoved", id));
+                    hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PlaceRemoved", id));
             }
 
             return Ok(dto);
@@ -132,8 +127,7 @@ public class PlacesController(IEntityService entityService, IHubContext<GameHub>
             if (!dto.IsHiddenFromPlayers)
             {
                 await Task.WhenAll(
-                    hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PlaceUpdated", dto),
-                    hub.Clients.Group(ObserversGroup(gameId)).SendAsync("PlaceUpdated", dto));
+                    hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PlaceUpdated", dto));
             }
             return Ok(dto);
         }
@@ -151,8 +145,7 @@ public class PlacesController(IEntityService entityService, IHubContext<GameHub>
             if (!dto.IsHiddenFromPlayers)
             {
                 await Task.WhenAll(
-                    hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PlaceUpdated", dto),
-                    hub.Clients.Group(ObserversGroup(gameId)).SendAsync("PlaceUpdated", dto));
+                    hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PlaceUpdated", dto));
             }
             return Ok(dto);
         }
@@ -174,8 +167,7 @@ public class PlacesController(IEntityService entityService, IHubContext<GameHub>
             {
                 await Task.WhenAll(
                     hub.Clients.Group(GmGroup(gameId)).SendAsync("PlaceNoteAdded", id, note),
-                    hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PlaceNoteAdded", id, note),
-                    hub.Clients.Group(ObserversGroup(gameId)).SendAsync("PlaceNoteAdded", id, note));
+                    hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PlaceNoteAdded", id, note));
             }
             else
             {
@@ -197,8 +189,7 @@ public class PlacesController(IEntityService entityService, IHubContext<GameHub>
             {
                 await Task.WhenAll(
                     hub.Clients.Group(GmGroup(gameId)).SendAsync("PlaceNoteRemoved", id, noteId),
-                    hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PlaceNoteRemoved", id, noteId),
-                    hub.Clients.Group(ObserversGroup(gameId)).SendAsync("PlaceNoteRemoved", id, noteId));
+                    hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PlaceNoteRemoved", id, noteId));
             }
             else
             {
@@ -220,8 +211,7 @@ public class PlacesController(IEntityService entityService, IHubContext<GameHub>
             if (!result.GmView.IsHiddenFromPlayers)
             {
                 await Task.WhenAll(
-                    hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PlaceUpdated", result.PlayerView),
-                    hub.Clients.Group(ObserversGroup(gameId)).SendAsync("PlaceUpdated", result.PlayerView));
+                    hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PlaceUpdated", result.PlayerView));
             }
             return Ok(result.GmView);
         }
@@ -239,8 +229,7 @@ public class PlacesController(IEntityService entityService, IHubContext<GameHub>
             if (!result.GmView.IsHiddenFromPlayers)
             {
                 await Task.WhenAll(
-                    hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PlaceUpdated", result.PlayerView),
-                    hub.Clients.Group(ObserversGroup(gameId)).SendAsync("PlaceUpdated", result.PlayerView));
+                    hub.Clients.Group(PlayersGroup(gameId)).SendAsync("PlaceUpdated", result.PlayerView));
             }
             return Ok(result.GmView);
         }

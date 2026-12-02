@@ -14,12 +14,18 @@ public static class ServiceExtensions
     {
         services.AddScoped<IGameService, GameService>();
         services.AddScoped<IInviteService, InviteService>();
-        services.AddScoped<IObserverLinkService, ObserverLinkService>();
         services.AddScoped<IClockService, ClockService>();
         services.AddScoped<IEntityService>(sp =>
         {
             var db = sp.GetRequiredService<HeistLog.Infrastructure.Data.AppDbContext>();
             var svc = new EntityService(db);
+            svc.SetContentRootPath(env.ContentRootPath);
+            return svc;
+        });
+        services.AddScoped<IFactionService>(sp =>
+        {
+            var db = sp.GetRequiredService<HeistLog.Infrastructure.Data.AppDbContext>();
+            var svc = new FactionService(db, sp.GetRequiredService<ISheetService>());
             svc.SetContentRootPath(env.ContentRootPath);
             return svc;
         });

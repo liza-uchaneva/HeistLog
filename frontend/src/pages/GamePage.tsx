@@ -5,11 +5,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../hooks/useAuth'
 import { useSignalR } from '../hooks/useSignalR'
 import { api } from '../services/api'
+import { factionKeys } from '../services/factions'
 import type { GameDetailDto, PersonDto, PlaceDto } from '../services/api'
 import { PlayersPanel } from '../components/PlayersPanel'
 import { GameSettingsModal } from '../components/GameSettingsModal'
 import { GameNav } from '../components/game/GameNav'
 import { GameSection } from '../components/game/GameSection'
+import { FactionPage } from './FactionPage'
 import { CrewPage } from './CrewPage'
 import { CharactersPage } from './CharactersPage'
 import { SheetPage } from './SheetPage'
@@ -30,7 +32,7 @@ function RoleBadge({ role }: { role: string }) {
   )
 }
 
-export function GamePage({ section = 'game' }: { section?: 'game' | 'crew' | 'characters' | 'sheet' }) {
+export function GamePage({ section = 'game' }: { section?: 'game' | 'crew' | 'characters' | 'sheet' | 'faction' }) {
   const { id, sheetId } = useParams<{ id: string; sheetId?: string }>()
   const { user, logout } = useAuth()
   const navigate = useNavigate()
@@ -173,6 +175,21 @@ export function GamePage({ section = 'game' }: { section?: 'game' | 'crew' | 'ch
     onGameUpdated: (updated) => {
       queryClient.setQueryData<GameDetailDto>(['game', id], updated)
     },
+    // Faction events carry no payload: refetch the lists, pages and map that show factions,
+    // and people (their faction badges).
+    onFactionsChanged: () => {
+      for (const key of [
+        factionKeys.list(id!),
+        factionKeys.detailRoot(id!),
+        factionKeys.graph(id!),
+        factionKeys.template(id!),
+        ['people', id],
+        ['sheet', id], // a new faction template changes faction sheets
+
+      ]) {
+        queryClient.invalidateQueries({ queryKey: key })
+      }
+    },
   })
 
   const isNotFound = isError && error instanceof Error && error.message.startsWith('404')
@@ -225,7 +242,7 @@ export function GamePage({ section = 'game' }: { section?: 'game' | 'crew' | 'ch
 
         {game && (
           <div className="flex flex-col gap-3 md:flex-row">
-            <GameNav gameId={id!} sheetSection={sheetSection} />
+            <GameNav gameId={id!} sheetSection={sheetSection} gameActive={section === 'faction'} />
             <div className="min-w-0 flex-1 flex flex-col gap-2.5">
               {section === 'game' && (
                 <GameSection
@@ -239,6 +256,7 @@ export function GamePage({ section = 'game' }: { section?: 'game' | 'crew' | 'ch
               {section === 'crew' && <CrewPage />}
               {section === 'characters' && <CharactersPage />}
               {section === 'sheet' && <SheetPage />}
+              {section === 'faction' && <FactionPage />}
             </div>
           </div>
         )}

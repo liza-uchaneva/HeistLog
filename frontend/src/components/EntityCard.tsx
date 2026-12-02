@@ -3,6 +3,9 @@ import { useState } from 'react'
 import type { PersonDto, PlaceDto, EntityNoteDto, ClockDto } from '../services/api'
 import { ClockFace } from './ClockFace'
 import { EntityImageModal } from './EntityImageModal'
+import { EntityNotes } from './EntityNotes'
+import { LinkedClocksPanel } from './LinkedClocksPanel'
+import { FactionBadges } from './factions/FactionBadges'
 
 type EntityDto = PersonDto | PlaceDto
 
@@ -26,18 +29,8 @@ interface EntityCardProps {
   onEditSave: (name: string, description: string | null) => Promise<EntityDto>
 }
 
-const VISIBILITY_TINT: Record<string, string> = {
-  Public: 'bg-hl-surface border-hl-border',
-  Personal: 'bg-hl-entity-bg border-hl-entity-border',
-}
-
-const VISIBILITY_LABEL: Record<string, string> = {
-  Public: 'Public',
-  Personal: 'Personal (you)',
-}
-
 export function EntityCard({
-  entity, entityType, isGm, currentUserId, gmUserId, availableClocks,
+  entity, entityType, gameId, isGm, currentUserId, gmUserId, availableClocks,
   onUpdate, onDelete, onUploadImage, onDeleteImage, onToggleVisibility,
   onAddNote, onDeleteNote, onLinkClock, onUnlinkClock, onEditSave,
 }: EntityCardProps) {
@@ -45,14 +38,7 @@ export function EntityCard({
   const [editing, setEditing] = useState(false)
   const [editName, setEditName] = useState(entity.name)
   const [editDesc, setEditDesc] = useState(entity.description ?? '')
-  const [noteContent, setNoteContent] = useState('')
-  const [noteVisibility, setNoteVisibility] = useState<'Public' | 'Personal'>('Public')
-  const [showLinkPicker, setShowLinkPicker] = useState(false)
   const [showModal, setShowModal] = useState(false)
-
-  const unlinkedClocks = availableClocks.filter(
-    c => !entity.linkedClocks.some(lc => lc.id === c.id)
-  )
 
   const canOpenModal = !!entity.imageUrl || isGm
 
@@ -63,17 +49,9 @@ export function EntityCard({
     setEditing(false)
   }
 
-  async function handleAddNote(ev: React.FormEvent) {
-    ev.preventDefault()
-    if (!noteContent.trim()) return
-    await onAddNote(noteContent.trim(), noteVisibility)
-    setNoteContent('')
-  }
-
   async function handleLinkClock(clockId: string) {
     const updated = await onLinkClock(clockId)
     onUpdate(updated)
-    setShowLinkPicker(false)
   }
 
   async function handleUnlinkClock(clockId: string) {
@@ -123,6 +101,7 @@ export function EntityCard({
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2">
               <span className="text-hl-text text-[12px] font-medium truncate">{entity.name}</span>
+              {'factions' in entity && <FactionBadges gameId={gameId} factions={entity.factions} />}
               {isHidden && (
                 <span className="text-[9px] px-1 py-0.5 bg-hl-red-bg border border-hl-red-border text-hl-red rounded">
                   hidden
@@ -226,116 +205,22 @@ export function EntityCard({
               <div className="text-hl-text-2 text-[11px] leading-relaxed">{entity.description}</div>
             )}
 
-            {/* Linked clocks */}
-            <div>
-              <div className="text-hl-muted text-[9px] uppercase tracking-[1px] mb-1.5">Linked Clocks</div>
-              <div className="flex flex-wrap gap-1.5">
-                {entity.linkedClocks.map(lc => (
-                  <div key={lc.id} className="flex flex-col items-center gap-1 bg-hl-inset border border-hl-border rounded px-2 py-1.5">
-                    <ClockFace
-                      segmentCount={lc.segmentCount}
-                      currentValue={lc.currentValue}
-                      size={48}
-                      color={lc.isTemporary ? 'var(--hl-blue)' : 'var(--hl-gold)'}
-                    />
-                    <span className="text-hl-text-2 text-[9px]">{lc.name} {lc.currentValue}/{lc.segmentCount}</span>
-                    {isGm && (
-                      <button
-                        onClick={() => handleUnlinkClock(lc.id)}
-                        className="text-hl-border-mid hover:text-red-400 text-[9px] cursor-pointer"
-                      >
-                        ✕
-                      </button>
-                    )}
-                  </div>
-                ))}
-                {isGm && !showLinkPicker && unlinkedClocks.length > 0 && (
-                  <button
-                    onClick={() => setShowLinkPicker(true)}
-                    className="text-hl-gold text-[10px] hover:underline cursor-pointer"
-                  >
-                    + Link Clock
-                  </button>
-                )}
-                {isGm && showLinkPicker && (
-                  <div className="flex flex-wrap gap-1">
-                    {unlinkedClocks.map(c => (
-                      <button
-                        key={c.id}
-                        onClick={() => handleLinkClock(c.id)}
-                        className="bg-hl-inset border border-hl-border text-hl-text-2 text-[10px] px-2 py-0.5 rounded hover:border-hl-gold hover:text-hl-gold cursor-pointer"
-                      >
-                        {c.name}
-                      </button>
-                    ))}
-                    <button
-                      onClick={() => setShowLinkPicker(false)}
-                      className="text-hl-muted text-[10px] hover:text-hl-text-2 cursor-pointer"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
+            <LinkedClocksPanel
+              linked={entity.linkedClocks}
+              available={availableClocks}
+              isGm={isGm}
+              onLink={handleLinkClock}
+              onUnlink={handleUnlinkClock}
+            />
 
-            {/* Notes */}
-            <div>
-              <div className="text-hl-muted text-[9px] uppercase tracking-[1px] mb-1.5">Notes</div>
-              {entity.notes.length === 0 && (
-                <div className="text-hl-border-mid text-[10px]">No notes yet.</div>
-              )}
-              <div className="flex flex-col gap-1.5">
-                {entity.notes.map(note => (
-                  <div
-                    key={note.id}
-                    className={`border rounded px-2.5 py-2 ${note.visibility === 'Personal' && note.authorId === gmUserId ? 'bg-hl-red-bg border-hl-red-border' : (VISIBILITY_TINT[note.visibility] ?? VISIBILITY_TINT.Public)}`}
-                  >
-                    <div className="flex justify-between items-start gap-2">
-                      <div className="flex-1">
-                        <div className="text-[9px] text-hl-muted mb-0.5">
-                          {VISIBILITY_LABEL[note.visibility] ?? note.visibility} · {note.authorDisplayName}
-                        </div>
-                        <div className="text-hl-text text-[11px] leading-relaxed">{note.content}</div>
-                      </div>
-                      {(note.authorId === currentUserId || isGm) && (
-                        <button
-                          onClick={() => onDeleteNote(note.id)}
-                          className="text-hl-border-mid hover:text-red-400 text-[10px] shrink-0 cursor-pointer"
-                        >
-                          ✕
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Add note form */}
-              <form onSubmit={handleAddNote} className="mt-2 flex gap-1.5 items-end">
-                <input
-                  type="text"
-                  value={noteContent}
-                  onChange={e => setNoteContent(e.target.value)}
-                  placeholder="Add a note…"
-                  className="flex-1 bg-hl-inset border border-hl-border rounded px-2 py-1 text-hl-text text-[10px] outline-none focus:border-hl-border-mid placeholder-hl-border-mid"
-                />
-                <select
-                  value={noteVisibility}
-                  onChange={e => setNoteVisibility(e.target.value as 'Public' | 'Personal')}
-                  className="bg-hl-inset border border-hl-border rounded px-1.5 py-1 text-hl-text-2 text-[10px] outline-none"
-                >
-                  <option value="Public">Public</option>
-                  <option value="Personal">Personal</option>
-                </select>
-                <button
-                  type="submit"
-                  className="bg-hl-gold-bg border border-hl-gold-border text-hl-gold text-[10px] px-2.5 py-1 rounded hover:bg-hl-gold-border cursor-pointer"
-                >
-                  Add
-                </button>
-              </form>
-            </div>
+            <EntityNotes
+              notes={entity.notes}
+              currentUserId={currentUserId}
+              gmUserId={gmUserId}
+              isGm={isGm}
+              onAdd={onAddNote}
+              onDelete={onDeleteNote}
+            />
           </div>
         )}
       </div>

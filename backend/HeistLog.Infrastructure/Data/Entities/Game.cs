@@ -11,9 +11,12 @@ public class Game
     public ApplicationUser CreatedBy { get; set; } = null!;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 
+    // The one template every faction's sheet is built from; null = factions have no custom fields.
+    public Guid? FactionTemplateId { get; set; }
+    public SheetTemplate? FactionTemplate { get; set; }
+
     public ICollection<GameParticipant> Participants { get; set; } = new List<GameParticipant>();
     public ICollection<PlayerInvite> Invites { get; set; } = new List<PlayerInvite>();
-    public ICollection<ObserverLink> ObserverLinks { get; set; } = new List<ObserverLink>();
     public ICollection<Clock> Clocks { get; set; } = new List<Clock>();
     public ICollection<GameEntity> Entities { get; set; } = new List<GameEntity>();
 }

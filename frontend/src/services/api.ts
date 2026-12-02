@@ -1,5 +1,6 @@
 // frontend/src/services/api.ts
 import { prepareImageForUpload, uploadErrorMessage } from './imageUpload'
+import type { FactionBadge } from './factions'
 
 export interface UserDto {
   id: string
@@ -41,13 +42,6 @@ export interface PlayerInviteDto {
   isUsed: boolean
 }
 
-export interface ObserverLinkDto {
-  id: string
-  gameId: string
-  token: string
-  createdAt: string
-}
-
 export interface ClockDto {
   id: string
   gameId: string
@@ -84,6 +78,7 @@ export interface PersonDto {
   isHiddenFromPlayers: boolean
   notes: EntityNoteDto[]
   linkedClocks: LinkedClockDto[]
+  factions: FactionBadge[]
 }
 
 export interface PlaceDto {
@@ -125,8 +120,6 @@ export const api = {
       body: JSON.stringify({ name, description: null }),
     }),
   getGame: (id: string) => fetchJson<GameDetailDto>(`/api/games/${id}`),
-  getGameAsObserver: (gameId: string, token: string) =>
-    fetchJson<GameDetailDto>(`/api/games/${gameId}/observe?token=${encodeURIComponent(token)}`),
 
   updateGame: (gameId: string, body: { name: string; description: string | null }) =>
     fetchJson<GameDetailDto>(`/api/games/${gameId}`, {
@@ -146,8 +139,6 @@ export const api = {
   // GM tools
   generateInvite: (gameId: string) =>
     fetchJson<PlayerInviteDto>(`/api/games/${gameId}/invites`, { method: 'POST', body: '{}' }),
-  generateObserverLink: (gameId: string) =>
-    fetchJson<ObserverLinkDto>(`/api/games/${gameId}/observer-links`, { method: 'POST', body: '{}' }),
 
   // Invites
   consumeInvite: async (token: string): Promise<ConsumeResult> => {

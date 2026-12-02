@@ -13,5 +13,4 @@ public abstract class GameHubControllerBase : ControllerBase
 
     protected static string GmGroup(Guid gameId) => $"game:{gameId}:gm";
     protected static string PlayersGroup(Guid gameId) => $"game:{gameId}:players";
-    protected static string ObserversGroup(Guid gameId) => $"game:{gameId}:observers";
 }
