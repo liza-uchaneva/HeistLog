@@ -288,6 +288,36 @@ public class FactionService(AppDbContext db, ISheetService sheets) : IFactionSer
         return new FactionChange(pair.All(f => !f.IsHiddenFromPlayers));
     }
 
+    // ── graph ────────────────────────────────────────────────────────────────
+
+    public async Task<FactionGraphDto> GetGraphAsync(Guid gameId, string userId)
+    {
+        var isGm = await EnsureParticipantAsync(gameId, userId);
+        var visible = await Factions(gameId)
+            .Where(f => isGm || !f.IsHiddenFromPlayers)
+            .OrderBy(f => f.Name)
+            .Select(f => new { f.Id, f.Name, f.ImagePath, f.IsHiddenFromPlayers, f.CrewStatus })
+            .ToListAsync();
+        var ids = visible.Select(f => f.Id).ToHashSet();
+
+        var nodes = new List<FactionGraphNodeDto> { new("crew", "Crew", null, IsCrew: true, IsHidden: false) };
+        nodes.AddRange(visible.Select(f => new FactionGraphNodeDto(
+            f.Id.ToString(), f.Name, f.ImagePath != null ? "/" + f.ImagePath : null,
+            IsCrew: false, IsHidden: isGm && f.IsHiddenFromPlayers)));
+
+        var relations = await db.FactionRelationships
+            .Where(r => r.GameId == gameId)
+            .Select(r => new { r.FromFactionId, r.ToFactionId, r.Value })
+            .ToListAsync();
+        var edges = relations
+            .Where(r => ids.Contains(r.FromFactionId) && ids.Contains(r.ToFactionId))
+            .Select(r => new FactionGraphEdgeDto(r.FromFactionId.ToString(), r.ToFactionId.ToString(), r.Value))
+            .Concat(visible.Where(f => f.CrewStatus != 0)
+                .Select(f => new FactionGraphEdgeDto("crew", f.Id.ToString(), f.CrewStatus)))
+            .ToList();
+        return new FactionGraphDto(nodes, edges);
+    }
+
     // ── template ─────────────────────────────────────────────────────────────
 
     public async Task<FactionTemplateDto?> GetTemplateAsync(Guid gameId, string userId)

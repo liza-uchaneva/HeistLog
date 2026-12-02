@@ -44,6 +44,10 @@ public class FactionsController(IFactionService factions, IHubContext<GameHub> h
     public Task<IActionResult> List(Guid gameId) =>
         Run(async () => Ok(await factions.ListAsync(gameId, UserId)));
 
+    [HttpGet("graph")]
+    public Task<IActionResult> Graph(Guid gameId) =>
+        Run(async () => Ok(await factions.GetGraphAsync(gameId, UserId)));
+
     [HttpGet("template")]
     public Task<IActionResult> GetTemplate(Guid gameId) =>
         Run(async () => await factions.GetTemplateAsync(gameId, UserId) is { } t ? Ok(t) : NoContent());
