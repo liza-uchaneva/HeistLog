@@ -10,6 +10,7 @@ using System.ComponentModel.DataAnnotations;
 namespace HeistLog.Api.Controllers;
 
 public record FactionRequest([MaxLength(200)] string Name, string? Description);
+public record StatusValueRequest(int Value);
 
 [ApiController]
 [Route("api/games/{gameId:guid}/factions")]
@@ -107,6 +108,19 @@ public class FactionsController(IFactionService factions, IHubContext<GameHub> h
     [HttpDelete("{id:guid}/clocks/{clockId:guid}")]
     public Task<IActionResult> UnlinkClock(Guid gameId, Guid id, Guid clockId) =>
         Run(async () => await Changed(gameId, await factions.UnlinkClockAsync(gameId, id, clockId, UserId)));
+
+    [HttpPut("{id:guid}/crew-status")]
+    public Task<IActionResult> SetCrewStatus(Guid gameId, Guid id, [FromBody] StatusValueRequest request) =>
+        Run(async () => await Changed(gameId, await factions.SetCrewStatusAsync(gameId, id, UserId, request.Value)));
+
+    [HttpPut("{id:guid}/relationships/{otherId:guid}")]
+    public Task<IActionResult> SetRelationship(Guid gameId, Guid id, Guid otherId, [FromBody] StatusValueRequest request) =>
+        Run(async () =>
+        {
+            var change = await factions.SetRelationshipAsync(gameId, id, otherId, UserId, request.Value);
+            await NotifyFactionsChangedAsync(gameId, change.NotifyPlayers);
+            return Ok();
+        });
 
     [HttpPost("{id:guid}/notes")]
     public Task<IActionResult> AddNote(Guid gameId, Guid id, [FromBody] CreateNoteRequest request)

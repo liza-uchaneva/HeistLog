@@ -53,11 +53,33 @@ public class FactionService(AppDbContext db) : IFactionService
     private Task<IReadOnlyList<FactionMemberDto>> MembersAsync(Guid factionId, bool isGm) =>
         Task.FromResult<IReadOnlyList<FactionMemberDto>>([]);
 
-    private Task<IReadOnlyList<FactionRelationDto>> OutgoingAsync(Faction f, bool isGm) =>
-        Task.FromResult<IReadOnlyList<FactionRelationDto>>([]);
+    // One row per other faction the caller can see, sorted by name; Value is the stored row or 0.
+    private async Task<IReadOnlyList<FactionRelationDto>> RelationsAsync(Faction f, bool isGm, bool outgoing)
+    {
+        var others = await Factions(f.GameId)
+            .Where(o => o.Id != f.Id && (isGm || !o.IsHiddenFromPlayers))
+            .OrderBy(o => o.Name)
+            .Select(o => new { o.Id, o.Name, o.ImagePath, o.IsHiddenFromPlayers })
+            .ToListAsync();
+        var values = outgoing
+            ? await db.FactionRelationships.Where(r => r.FromFactionId == f.Id)
+                .ToDictionaryAsync(r => r.ToFactionId, r => r.Value)
+            : await db.FactionRelationships.Where(r => r.ToFactionId == f.Id)
+                .ToDictionaryAsync(r => r.FromFactionId, r => r.Value);
+        return others
+            .Select(o => new FactionRelationDto(
+                o.Id, o.Name, o.ImagePath != null ? "/" + o.ImagePath : null,
+                values.GetValueOrDefault(o.Id), o.IsHiddenFromPlayers))
+            .ToList();
+    }
 
-    private Task<IReadOnlyList<FactionRelationDto>> IncomingAsync(Faction f, bool isGm) =>
-        Task.FromResult<IReadOnlyList<FactionRelationDto>>([]);
+    private Task<IReadOnlyList<FactionRelationDto>> OutgoingAsync(Faction f, bool isGm) => RelationsAsync(f, isGm, outgoing: true);
+    private Task<IReadOnlyList<FactionRelationDto>> IncomingAsync(Faction f, bool isGm) => RelationsAsync(f, isGm, outgoing: false);
+
+    private static void CheckStatus(int value)
+    {
+        if (value is < -3 or > 3) throw new ArgumentException("Status must be between -3 and +3.");
+    }
 
     private Task<Guid?> SheetIdAsync(Faction f) => Task.FromResult<Guid?>(null);
 
@@ -190,6 +212,52 @@ public class FactionService(AppDbContext db) : IFactionService
             await db.SaveChangesAsync();
         }
         return await GmResultAsync(gameId, factionId, userId, !f.IsHiddenFromPlayers);
+    }
+
+    // ── crew status and relationships ───────────────────────────────────────
+
+    public async Task<FactionResult> SetCrewStatusAsync(Guid gameId, Guid factionId, string userId, int value)
+    {
+        await EnsureGmAsync(gameId, userId);
+        CheckStatus(value);
+        var f = await LoadAsync(gameId, factionId, isGm: true);
+        f.CrewStatus = value;
+        await db.SaveChangesAsync();
+        return await GmResultAsync(gameId, factionId, userId, !f.IsHiddenFromPlayers);
+    }
+
+    // 0 deletes the row (Neutral is never stored); any other value upserts it.
+    public async Task<FactionChange> SetRelationshipAsync(Guid gameId, Guid fromId, Guid toId, string userId, int value)
+    {
+        await EnsureGmAsync(gameId, userId);
+        CheckStatus(value);
+        if (fromId == toId) throw new ArgumentException("A faction can't have a relationship with itself.");
+
+        var pair = await Factions(gameId)
+            .Where(f => f.Id == fromId || f.Id == toId)
+            .Select(f => new { f.Id, f.IsHiddenFromPlayers })
+            .ToListAsync();
+        if (pair.Count != 2) throw new KeyNotFoundException();
+
+        var row = await db.FactionRelationships
+            .FirstOrDefaultAsync(r => r.FromFactionId == fromId && r.ToFactionId == toId);
+        if (value == 0)
+        {
+            if (row != null) db.FactionRelationships.Remove(row);
+        }
+        else if (row != null)
+        {
+            row.Value = value;
+        }
+        else
+        {
+            db.FactionRelationships.Add(new FactionRelationship
+            {
+                Id = Guid.NewGuid(), GameId = gameId, FromFactionId = fromId, ToFactionId = toId, Value = value,
+            });
+        }
+        await db.SaveChangesAsync();
+        return new FactionChange(pair.All(f => !f.IsHiddenFromPlayers));
     }
 
     // ── notes (GM and players) ───────────────────────────────────────────────
