@@ -30,6 +30,7 @@ public static class ServiceExtensions
             return svc;
         });
         services.AddScoped<IEntityLinkService, EntityLinkService>();
+        services.AddSingleton<IImageStore, HeistLog.Infrastructure.Storage.S3ImageStore>();
         services.AddSingleton<ISchemaParser, SchemaParser>();
         services.AddSingleton<IFieldPathResolver, FieldPathResolver>();
         services.AddScoped<ITemplateService, TemplateService>();

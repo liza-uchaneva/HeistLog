@@ -6,6 +6,10 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Amazon.S3;
+using Amazon.S3.Model;
+using DotNet.Testcontainers.Builders;
+using DotNet.Testcontainers.Containers;
 using Testcontainers.PostgreSql;
 
 namespace HeistLog.Tests.Infrastructure;
@@ -18,9 +22,36 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
         .WithPassword("test")
         .Build();
 
+    // Pictures go to S3-compatible storage; tests use a throwaway MinIO with a public-read bucket.
+    // (MinIO no longer publishes images to Docker Hub; bitnamilegacy/minio is the same server, frozen.)
+    private const string MinioUser = "heistlog";
+    private const string MinioPassword = "heistlog_test_secret";
+    private readonly IContainer _minio = new ContainerBuilder()
+        .WithImage("bitnamilegacy/minio:2025.5.24")
+        .WithEnvironment("MINIO_ROOT_USER", MinioUser)
+        .WithEnvironment("MINIO_ROOT_PASSWORD", MinioPassword)
+        .WithPortBinding(9000, true)
+        .WithWaitStrategy(Wait.ForUnixContainer()
+            .UntilHttpRequestIsSucceeded(r => r.ForPort(9000).ForPath("/minio/health/live")))
+        .Build();
+    public const string Bucket = "heistlog-test";
+    public IAmazonS3 S3 { get; private set; } = null!;
+    private string MinioEndpoint => $"http://{_minio.Hostname}:{_minio.GetMappedPublicPort(9000)}";
+    public string StorageBaseUrl => $"{MinioEndpoint}/{Bucket}";
+
     public async Task InitializeAsync()
     {
-        await _postgres.StartAsync();
+        await Task.WhenAll(_postgres.StartAsync(), _minio.StartAsync());
+        S3 = new AmazonS3Client(MinioUser, MinioPassword, new AmazonS3Config
+        {
+            ServiceURL = MinioEndpoint,
+            ForcePathStyle = true,
+            AuthenticationRegion = "us-east-1",
+        });
+        await S3.PutBucketAsync(new PutBucketRequest { BucketName = Bucket });
+        var policy = "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"AWS\":[\"*\"]},"
+            + "\"Action\":[\"s3:GetObject\"],\"Resource\":[\"arn:aws:s3:::" + Bucket + "/*\"]}]}";
+        await S3.PutBucketPolicyAsync(new PutBucketPolicyRequest { BucketName = Bucket, Policy = policy });
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -50,6 +81,13 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
         // "Development" loads dotnet user-secrets (needed for OAuth keys in redirect tests)
         // and triggers db.Database.MigrateAsync() via the startup check in Program.cs
         builder.UseEnvironment("Development");
+
+        builder.UseSetting("Storage:S3:ServiceUrl", MinioEndpoint);
+        builder.UseSetting("Storage:S3:Bucket", Bucket);
+        builder.UseSetting("Storage:S3:AccessKey", MinioUser);
+        builder.UseSetting("Storage:S3:SecretKey", MinioPassword);
+        builder.UseSetting("Storage:S3:PublicBaseUrl", StorageBaseUrl);
+        builder.UseSetting("Storage:S3:Region", "us-east-1");
     }
 
     /// <summary>
@@ -91,5 +129,7 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
     {
         await base.DisposeAsync();           // disposes the test host
         await _postgres.DisposeAsync();      // stops and removes the container
+        S3?.Dispose();
+        await _minio.DisposeAsync();
     }
 }

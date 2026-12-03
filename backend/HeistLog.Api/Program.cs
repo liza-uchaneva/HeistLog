@@ -22,6 +22,8 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 
 builder.Services.AddOAuthProviders(builder.Configuration, builder.Environment);
 builder.Services.AddGameServices(builder.Environment);
+// Pictures live in S3-compatible storage (R2 in production, MinIO locally).
+builder.Services.Configure<HeistLog.Infrastructure.Storage.StorageOptions>(builder.Configuration.GetSection("Storage:S3"));
 
 // Cookie — HttpOnly, SameSite=Lax required for OAuth cross-domain redirects
 builder.Services.ConfigureApplicationCookie(options =>
