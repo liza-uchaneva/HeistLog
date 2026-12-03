@@ -20,6 +20,15 @@ public class BundledTemplateTests
         throw new FileNotFoundException("heistlog-field-reference.yaml not found by walking up from test output.");
     }
 
+    // The published app (Docker image) has no source tree to walk up to: the templates must be
+    // copied next to the app. The test output gets them the same way, through the project reference.
+    [Fact]
+    public void BundledTemplates_FoundNextToApp()
+    {
+        File.Exists(Path.Combine(AppContext.BaseDirectory, "SeedData", "templates", "heistlog-field-reference.yaml"))
+            .Should().BeTrue();
+    }
+
     [Fact]
     public void BundledReferenceTemplate_ParsesValidatesAndRoundTrips()
     {

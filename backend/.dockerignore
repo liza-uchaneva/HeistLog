@@ -1,0 +1,8 @@
+# Keep build output, local data and secrets out of the Docker build context.
+**/bin
+**/obj
+**/uploads
+**/appsettings.*.json
+**/TestResults
+.vs
+*.user

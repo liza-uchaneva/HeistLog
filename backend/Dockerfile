@@ -13,4 +13,6 @@ RUN dotnet publish HeistLog.Api/HeistLog.Api.csproj -c Release -o /app/publish
 FROM mcr.microsoft.com/dotnet/aspnet:9.0
 WORKDIR /app
 COPY --from=build /app/publish .
+# Run as the image's unprivileged "app" user.
+USER $APP_UID
 ENTRYPOINT ["dotnet", "HeistLog.Api.dll"]

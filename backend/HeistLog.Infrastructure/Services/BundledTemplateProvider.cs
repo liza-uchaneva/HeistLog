@@ -6,8 +6,12 @@ namespace HeistLog.Infrastructure.Services;
 
 public class BundledTemplateProvider(ISchemaParser parser) : IBundledTemplateProvider
 {
+    // Next to the app when published (SeedData is copied to the output), otherwise in the source
+    // tree (walking up from bin/ during development).
     private static string? FindDir()
     {
+        var beside = Path.Combine(AppContext.BaseDirectory, "SeedData", "templates");
+        if (Directory.Exists(beside)) return beside;
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir != null)
         {

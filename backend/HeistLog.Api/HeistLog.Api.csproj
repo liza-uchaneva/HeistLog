@@ -23,4 +23,9 @@
     <ProjectReference Include="..\HeistLog.Infrastructure\HeistLog.Infrastructure.csproj" />
   </ItemGroup>
 
+  <!-- Bundled sheet templates ship with the app (Docker image included). -->
+  <ItemGroup>
+    <Content Include="SeedData\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
