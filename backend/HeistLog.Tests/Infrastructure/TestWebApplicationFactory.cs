@@ -24,24 +24,39 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
 
     // Pictures go to S3-compatible storage; tests use a throwaway MinIO with a public-read bucket.
     // (MinIO no longer publishes images to Docker Hub; bitnamilegacy/minio is the same server, frozen.)
+    // One MinIO serves the whole test run (~200 MB each; one per fixture exhausted Docker's memory and
+    // got containers killed mid-test). Each factory gets its own bucket, so fixtures stay isolated.
+    // Ryuk removes the container when the test run ends.
     private const string MinioUser = "heistlog";
     private const string MinioPassword = "heistlog_test_secret";
-    private readonly IContainer _minio = new ContainerBuilder()
-        .WithImage("bitnamilegacy/minio:2025.5.24")
-        .WithEnvironment("MINIO_ROOT_USER", MinioUser)
-        .WithEnvironment("MINIO_ROOT_PASSWORD", MinioPassword)
-        .WithPortBinding(9000, true)
-        .WithWaitStrategy(Wait.ForUnixContainer()
-            .UntilHttpRequestIsSucceeded(r => r.ForPort(9000).ForPath("/minio/health/live")))
-        .Build();
-    public const string Bucket = "heistlog-test";
+    private static readonly Lazy<Task<IContainer>> SharedMinio = new(async () =>
+    {
+        var container = new ContainerBuilder()
+            .WithImage("bitnamilegacy/minio:2025.5.24")
+            .WithEnvironment("MINIO_ROOT_USER", MinioUser)
+            .WithEnvironment("MINIO_ROOT_PASSWORD", MinioPassword)
+            .WithPortBinding(9000, true)
+            // The Bitnami entrypoint starts MinIO in the background for setup, stops it, then starts it
+            // for real; only the real start prints "API: http". Waiting for the health check alone can
+            // pass during the temporary start, and requests in the restart gap get connection resets.
+            .WithWaitStrategy(Wait.ForUnixContainer()
+                .UntilMessageIsLogged("API: http")
+                .UntilHttpRequestIsSucceeded(r => r.ForPort(9000).ForPath("/minio/health/live")))
+            .Build();
+        await container.StartAsync();
+        return container;
+    });
+    private IContainer _minio = null!;
+    public string Bucket { get; } = $"test-{Guid.NewGuid():N}"[..30];
     public IAmazonS3 S3 { get; private set; } = null!;
     private string MinioEndpoint => $"http://{_minio.Hostname}:{_minio.GetMappedPublicPort(9000)}";
     public string StorageBaseUrl => $"{MinioEndpoint}/{Bucket}";
 
     public async Task InitializeAsync()
     {
-        await Task.WhenAll(_postgres.StartAsync(), _minio.StartAsync());
+        var minio = SharedMinio.Value;
+        await Task.WhenAll(_postgres.StartAsync(), minio);
+        _minio = await minio;
         S3 = new AmazonS3Client(MinioUser, MinioPassword, new AmazonS3Config
         {
             ServiceURL = MinioEndpoint,
@@ -130,6 +145,5 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
         await base.DisposeAsync();           // disposes the test host
         await _postgres.DisposeAsync();      // stops and removes the container
         S3?.Dispose();
-        await _minio.DisposeAsync();
     }
 }

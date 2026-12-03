@@ -11,7 +11,7 @@ public class S3ImageStoreTests(TestWebApplicationFactory factory) : IClassFixtur
     private IImageStore Store => factory.Services.GetRequiredService<IImageStore>();
 
     private async Task<List<string>> KeysAsync(string prefix) =>
-        (await factory.S3.ListObjectsV2Async(new ListObjectsV2Request { BucketName = TestWebApplicationFactory.Bucket, Prefix = prefix }))
+        (await factory.S3.ListObjectsV2Async(new ListObjectsV2Request { BucketName = factory.Bucket, Prefix = prefix }))
             .S3Objects?.Select(o => o.Key).ToList() ?? [];
 
     [Fact]

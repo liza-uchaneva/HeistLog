@@ -240,7 +240,7 @@ public class FactionSheetTests(RecordingHubFactory factory) : IClassFixture<Reco
     {
         try
         {
-            await factory.S3.GetObjectMetadataAsync(TestWebApplicationFactory.Bucket, key);
+            await factory.S3.GetObjectMetadataAsync(factory.Bucket, key);
             return true;
         }
         catch (Amazon.S3.AmazonS3Exception e) when (e.StatusCode == HttpStatusCode.NotFound) { return false; }

@@ -31,14 +31,14 @@ public class PictureLifecycleTests(RecordingHubFactory factory) : IClassFixture<
     {
         try
         {
-            await factory.S3.GetObjectMetadataAsync(TestWebApplicationFactory.Bucket, key);
+            await factory.S3.GetObjectMetadataAsync(factory.Bucket, key);
             return true;
         }
         catch (AmazonS3Exception e) when (e.StatusCode == HttpStatusCode.NotFound) { return false; }
     }
 
     private async Task<int> CountUnder(string prefix) =>
-        (await factory.S3.ListObjectsV2Async(new ListObjectsV2Request { BucketName = TestWebApplicationFactory.Bucket, Prefix = prefix }))
+        (await factory.S3.ListObjectsV2Async(new ListObjectsV2Request { BucketName = factory.Bucket, Prefix = prefix }))
             .S3Objects?.Count ?? 0;
 
     private static async Task<PersonDto> UploadPersonPic(HttpClient gm, Guid gameId, Guid personId)
@@ -74,7 +74,7 @@ public class PictureLifecycleTests(RecordingHubFactory factory) : IClassFixture<
         dto.ImageUrl.Should().StartWith($"{Base}uploads/{gameId}/{rook}-");
         var key = KeyOf(dto.ImageUrl!);
         (await ObjectExists(key)).Should().BeTrue();
-        (await factory.S3.GetObjectMetadataAsync(TestWebApplicationFactory.Bucket, key)).Headers.ContentType
+        (await factory.S3.GetObjectMetadataAsync(factory.Bucket, key)).Headers.ContentType
             .Should().Be("image/jpeg");
     }
 
