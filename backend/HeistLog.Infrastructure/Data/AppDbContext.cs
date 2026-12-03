@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using HeistLog.Infrastructure.Data.Entities;
 using HeistLog.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -5,10 +6,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HeistLog.Infrastructure.Data;
 
-public class AppDbContext : IdentityDbContext<ApplicationUser>
+public class AppDbContext : IdentityDbContext<ApplicationUser>, IDataProtectionKeyContext
 {
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
+    // ASP.NET data-protection keys (sign-in cookies), so they survive redeploys.
+    public DbSet<DataProtectionKey> DataProtectionKeys { get; set; } = null!;
     public DbSet<Game> Games { get; set; } = null!;
     public DbSet<GameParticipant> GameParticipants { get; set; } = null!;
     public DbSet<PlayerInvite> PlayerInvites { get; set; } = null!;

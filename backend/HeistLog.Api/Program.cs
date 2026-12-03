@@ -2,6 +2,7 @@ using HeistLog.Api.Hubs;
 using HeistLog.Infrastructure;
 using HeistLog.Infrastructure.Data;
 using HeistLog.Infrastructure.Identity;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -21,6 +22,11 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 .AddDefaultTokenProviders();
 
 builder.Services.AddOAuthProviders(builder.Configuration, builder.Environment);
+
+// Keys that encrypt sign-in cookies live in Postgres, so a redeploy doesn't log everyone out.
+builder.Services.AddDataProtection()
+    .PersistKeysToDbContext<AppDbContext>()
+    .SetApplicationName("HeistLog");
 builder.Services.AddGameServices(builder.Environment);
 // Pictures live in S3-compatible storage (R2 in production, MinIO locally).
 builder.Services.Configure<HeistLog.Infrastructure.Storage.StorageOptions>(builder.Configuration.GetSection("Storage:S3"));
