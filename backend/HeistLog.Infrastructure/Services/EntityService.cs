@@ -3,14 +3,12 @@ using HeistLog.Application.Interfaces;
 using HeistLog.Infrastructure.Data;
 using HeistLog.Infrastructure.Data.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace HeistLog.Infrastructure.Services;
 
-public class EntityService(AppDbContext db) : IEntityService
+public class EntityService(AppDbContext db, IImageStore images, ILogger<EntityService> log) : IEntityService
 {
-    private string _contentRootPath = string.Empty;
-    public void SetContentRootPath(string path) => _contentRootPath = path;
-
     // ── private helpers ───────────────────────────────────────────────────────
 
     private async Task EnsureGmAsync(Guid gameId, string userId)
@@ -48,9 +46,9 @@ public class EntityService(AppDbContext db) : IEntityService
     private static IReadOnlyList<LinkedClockDto> MapClocks(IEnumerable<EntityClockLink> links, bool isGm)
         => EntityHelpers.MapClocks(links, isGm);
 
-    private static PersonDto ToPersonDto(GameEntity e, string userId, bool isGm) => new(
+    private PersonDto ToPersonDto(GameEntity e, string userId, bool isGm) => new(
         e.Id, e.Name, e.Description,
-        e.ImagePath != null ? $"/{e.ImagePath}" : null,
+        EntityHelpers.ImageUrl(images, e),
         e.IsHiddenFromPlayers,
         FilterNotes(e.Notes, userId, isGm),
         MapClocks(e.ClockLinks, isGm),
@@ -59,16 +57,16 @@ public class EntityService(AppDbContext db) : IEntityService
 
     // Badges for the factions a person belongs to; a non-GM never sees a hidden faction's badge
     // or a hidden membership.
-    private static IReadOnlyList<FactionBadgeDto> FactionBadges(Person p, bool isGm)
+    private IReadOnlyList<FactionBadgeDto> FactionBadges(Person p, bool isGm)
         => p.Memberships
             .Where(m => isGm || (!m.Faction.IsHiddenFromPlayers && !m.IsHiddenFromPlayers))
             .OrderBy(m => m.Faction.Name)
-            .Select(m => new FactionBadgeDto(m.FactionId, m.Faction.Name, EntityHelpers.ImageUrl(m.Faction)))
+            .Select(m => new FactionBadgeDto(m.FactionId, m.Faction.Name, EntityHelpers.ImageUrl(images, m.Faction)))
             .ToList();
 
-    private static PlaceDto ToPlaceDto(GameEntity e, string userId, bool isGm) => new(
+    private PlaceDto ToPlaceDto(GameEntity e, string userId, bool isGm) => new(
         e.Id, e.Name, e.Description,
-        e.ImagePath != null ? $"/{e.ImagePath}" : null,
+        EntityHelpers.ImageUrl(images, e),
         e.IsHiddenFromPlayers,
         FilterNotes(e.Notes, userId, isGm),
         MapClocks(e.ClockLinks, isGm));
@@ -79,7 +77,7 @@ public class EntityService(AppDbContext db) : IEntityService
         var entity = await db.GameEntities
             .FirstOrDefaultAsync(e => e.Id == entityId && e.GameId == gameId)
             ?? throw new KeyNotFoundException();
-        await EntityHelpers.WriteImageAsync(db, _contentRootPath, entity, imageStream, extension);
+        await EntityHelpers.WriteImageAsync(db, images, log, entity, imageStream, extension);
     }
 
     // ── People ────────────────────────────────────────────────────────────────
@@ -160,10 +158,10 @@ public class EntityService(AppDbContext db) : IEntityService
             ?? throw new KeyNotFoundException();
         if (entity.ImagePath != null)
         {
-            var filePath = Path.Combine(_contentRootPath, entity.ImagePath);
-            if (File.Exists(filePath)) File.Delete(filePath);
+            var key = entity.ImagePath;
             entity.ImagePath = null;
             await db.SaveChangesAsync();
+            await EntityHelpers.DeleteImageQuietlyAsync(images, log, key);
         }
         return ToPersonDto(await GetEntityInGameAsync<Person>(gameId, entityId), userId, isGm: true);
     }
@@ -283,10 +281,10 @@ public class EntityService(AppDbContext db) : IEntityService
             ?? throw new KeyNotFoundException();
         if (entity.ImagePath != null)
         {
-            var filePath = Path.Combine(_contentRootPath, entity.ImagePath);
-            if (File.Exists(filePath)) File.Delete(filePath);
+            var key = entity.ImagePath;
             entity.ImagePath = null;
             await db.SaveChangesAsync();
+            await EntityHelpers.DeleteImageQuietlyAsync(images, log, key);
         }
         return ToPlaceDto(await GetEntityInGameAsync<Place>(gameId, entityId), userId, isGm: true);
     }
@@ -339,13 +337,10 @@ public class EntityService(AppDbContext db) : IEntityService
             .FirstOrDefaultAsync(e => e.Id == entityId && e.GameId == gameId && !(e is Faction))
             ?? throw new KeyNotFoundException();
         var wasVisible = !entity.IsHiddenFromPlayers;
-        if (entity.ImagePath != null)
-        {
-            var filePath = Path.Combine(_contentRootPath, entity.ImagePath);
-            if (File.Exists(filePath)) File.Delete(filePath);
-        }
+        var imageKey = entity.ImagePath;
         db.GameEntities.Remove(entity);
         await db.SaveChangesAsync();
+        if (imageKey != null) await EntityHelpers.DeleteImageQuietlyAsync(images, log, imageKey);
         return wasVisible;
     }
 

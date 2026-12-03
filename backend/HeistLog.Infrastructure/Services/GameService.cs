@@ -4,16 +4,21 @@ using HeistLog.Application.Interfaces;
 using HeistLog.Infrastructure.Data;
 using HeistLog.Infrastructure.Data.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace HeistLog.Infrastructure.Services;
 
 public class GameService : IGameService
 {
     private readonly AppDbContext _db;
+    private readonly IImageStore _images;
+    private readonly ILogger<GameService> _log;
 
-    public GameService(AppDbContext db)
+    public GameService(AppDbContext db, IImageStore images, ILogger<GameService> log)
     {
         _db = db;
+        _images = images;
+        _log = log;
     }
 
     public async Task<GameDto> CreateGameAsync(string userId, string name, string? description)
@@ -128,8 +133,11 @@ public class GameService : IGameService
         var game = await _db.Games.FindAsync(gameId);
         if (game == null) throw new KeyNotFoundException();
 
+        // Everything the game owns cascades in the database; its pictures live in storage.
         _db.Games.Remove(game);
         await _db.SaveChangesAsync();
+        try { await _images.DeletePrefixAsync($"uploads/{gameId}/"); }
+        catch (Exception ex) { _log.LogWarning(ex, "Could not delete pictures of deleted game {GameId}", gameId); }
     }
 
     public async Task RemoveParticipantAsync(string userId, Guid gameId, string targetUserId)

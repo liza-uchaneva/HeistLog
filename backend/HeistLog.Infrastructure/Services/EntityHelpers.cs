@@ -1,7 +1,9 @@
+using HeistLog.Application.Interfaces;
 using HeistLog.Application.DTOs;
 using HeistLog.Infrastructure.Data;
 using HeistLog.Infrastructure.Data.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace HeistLog.Infrastructure.Services;
 
@@ -53,32 +55,39 @@ internal static class EntityHelpers
             .ToList();
     }
 
-    public static string? ImageUrl(GameEntity e) => e.ImagePath != null ? $"/{e.ImagePath}" : null;
+    // The URL a picture is loaded from (null when there is none).
+    public static string? ImageUrl(IImageStore store, string? imagePath) =>
+        imagePath == null ? null : store.PublicUrl(imagePath);
 
-    // Writes uploads/<gameId>/<entityId><ext>, saves the new path, then removes an old file
-    // with a different extension. The file is written before the DB changes.
-    public static async Task WriteImageAsync(
-        AppDbContext db, string contentRoot, GameEntity entity, Stream imageStream, string extension)
+    public static string? ImageUrl(IImageStore store, GameEntity e) => ImageUrl(store, e.ImagePath);
+
+    public static string ContentTypeFor(string extension) => extension.ToLowerInvariant() switch
     {
-        var uploadsDir = Path.Combine(contentRoot, "uploads", entity.GameId.ToString());
-        Directory.CreateDirectory(uploadsDir);
+        ".png" => "image/png",
+        ".webp" => "image/webp",
+        ".gif" => "image/gif",
+        _ => "image/jpeg",
+    };
 
-        var fileName = $"{entity.Id}{extension}";
-        var oldImagePath = entity.ImagePath;
+    // Stores the picture under a fresh key (uploads/<gameId>/<entityId>-<8 hex><ext>, so a changed
+    // picture is never served stale from a cache), saves the new path, then removes the old object.
+    public static async Task WriteImageAsync(
+        AppDbContext db, IImageStore store, ILogger log, GameEntity entity, Stream imageStream, string extension)
+    {
+        var key = $"uploads/{entity.GameId}/{entity.Id}-{Guid.NewGuid().ToString("N")[..8]}{extension}";
+        await store.SaveAsync(key, imageStream, ContentTypeFor(extension));
 
-        await using (var fs = File.Create(Path.Combine(uploadsDir, fileName)))
-            await imageStream.CopyToAsync(fs);
-
-        entity.ImagePath = $"uploads/{entity.GameId}/{fileName}";
+        var oldKey = entity.ImagePath;
+        entity.ImagePath = key;
         await db.SaveChangesAsync();
 
-        if (oldImagePath != null && oldImagePath != entity.ImagePath)
-            DeleteImageFile(contentRoot, oldImagePath);
+        if (oldKey != null && oldKey != key) await DeleteImageQuietlyAsync(store, log, oldKey);
     }
 
-    public static void DeleteImageFile(string contentRoot, string imagePath)
+    // Removing a picture after the database already changed must never fail the request.
+    public static async Task DeleteImageQuietlyAsync(IImageStore store, ILogger log, string key)
     {
-        var file = Path.Combine(contentRoot, imagePath);
-        if (File.Exists(file)) File.Delete(file);
+        try { await store.DeleteAsync(key); }
+        catch (Exception ex) { log.LogWarning(ex, "Could not delete picture {Key} from storage", key); }
     }
 }

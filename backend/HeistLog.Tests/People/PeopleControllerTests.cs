@@ -257,7 +257,7 @@ public class PeopleControllerTests(TestWebApplicationFactory factory)
 
         resp.StatusCode.Should().Be(HttpStatusCode.OK);
         var dto = await resp.Content.ReadFromJsonAsync<PersonDto>();
-        dto!.ImageUrl.Should().StartWith("/uploads/");
+        dto!.ImageUrl.Should().StartWith($"{factory.StorageBaseUrl}/uploads/{gameId}/{person.Id}-");
     }
 
     [Fact]

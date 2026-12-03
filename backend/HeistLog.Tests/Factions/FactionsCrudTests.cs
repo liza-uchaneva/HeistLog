@@ -121,7 +121,8 @@ public class FactionsCrudTests(RecordingHubFactory factory) : IClassFixture<Reco
         var f = await CreateAsync(gm, gameId, "Bluecoats");
         var resp = await gm.PostAsync(Url(gameId, $"/{f.Id}/image"), Jpeg());
         resp.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await GetAsync(gm, gameId, f.Id)).ImageUrl.Should().Be($"/uploads/{gameId}/{f.Id}.jpg");
+        (await GetAsync(gm, gameId, f.Id)).ImageUrl.Should().MatchRegex(
+            $"^{System.Text.RegularExpressions.Regex.Escape(factory.StorageBaseUrl)}/uploads/{gameId}/{f.Id}-[0-9a-f]{{8}}\\.jpg$");
     }
 
     [Fact]

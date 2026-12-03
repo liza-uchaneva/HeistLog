@@ -3,14 +3,12 @@ using HeistLog.Application.Interfaces;
 using HeistLog.Infrastructure.Data;
 using HeistLog.Infrastructure.Data.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace HeistLog.Infrastructure.Services;
 
-public class FactionService(AppDbContext db, ISheetService sheets) : IFactionService
+public class FactionService(AppDbContext db, ISheetService sheets, IImageStore images, ILogger<FactionService> log) : IFactionService
 {
-    private string _contentRootPath = string.Empty;
-    public void SetContentRootPath(string path) => _contentRootPath = path;
-
     // ── access ────────────────────────────────────────────────────────────────
 
     private async Task<bool> EnsureParticipantAsync(Guid gameId, string userId)
@@ -44,7 +42,7 @@ public class FactionService(AppDbContext db, ISheetService sheets) : IFactionSer
     }
 
     private async Task<FactionDto> ToDtoAsync(Faction f, string userId, bool isGm) => new(
-        f.Id, f.Name, f.Description, EntityHelpers.ImageUrl(f),
+        f.Id, f.Name, f.Description, EntityHelpers.ImageUrl(images, f),
         f.IsHiddenFromPlayers, f.CrewStatus,
         EntityHelpers.FilterNotes(f.Notes, userId),
         EntityHelpers.MapClocks(f.ClockLinks, isGm),
@@ -54,14 +52,14 @@ public class FactionService(AppDbContext db, ISheetService sheets) : IFactionSer
 
     // A non-GM never sees hidden people in a member list.
     private async Task<IReadOnlyList<FactionMemberDto>> MembersAsync(Guid factionId, bool isGm) =>
-        await db.FactionMembers
+        (await db.FactionMembers
             .Where(m => m.FactionId == factionId && (isGm || (!m.IsHiddenFromPlayers && !m.Person.IsHiddenFromPlayers)))
             .OrderBy(m => m.Person.Name)
+            .Select(m => new { m.PersonId, m.Person.Name, m.Person.ImagePath, PersonHidden = m.Person.IsHiddenFromPlayers, m.IsHiddenFromPlayers })
+            .ToListAsync())
             .Select(m => new FactionMemberDto(
-                m.PersonId, m.Person.Name,
-                m.Person.ImagePath != null ? "/" + m.Person.ImagePath : null,
-                m.Person.IsHiddenFromPlayers, m.IsHiddenFromPlayers))
-            .ToListAsync();
+                m.PersonId, m.Name, EntityHelpers.ImageUrl(images, m.ImagePath), m.PersonHidden, m.IsHiddenFromPlayers))
+            .ToList();
 
     private static void CheckStatus(int value)
     {
@@ -89,15 +87,19 @@ public class FactionService(AppDbContext db, ISheetService sheets) : IFactionSer
     public async Task<IReadOnlyList<FactionSummaryDto>> ListAsync(Guid gameId, string userId)
     {
         var isGm = await EnsureParticipantAsync(gameId, userId);
-        return await Factions(gameId)
+        return (await Factions(gameId)
             .Where(f => isGm || !f.IsHiddenFromPlayers)
             .OrderBy(f => f.Name)
+            .Select(f => new
+            {
+                f.Id, f.Name, f.Description, f.ImagePath, f.IsHiddenFromPlayers, f.CrewStatus,
+                MemberCount = f.Members.Count(m => isGm || (!m.IsHiddenFromPlayers && !m.Person.IsHiddenFromPlayers)),
+            })
+            .ToListAsync())
             .Select(f => new FactionSummaryDto(
-                f.Id, f.Name, f.Description,
-                f.ImagePath != null ? "/" + f.ImagePath : null,
-                f.IsHiddenFromPlayers, f.CrewStatus,
-                f.Members.Count(m => isGm || (!m.IsHiddenFromPlayers && !m.Person.IsHiddenFromPlayers))))
-            .ToListAsync();
+                f.Id, f.Name, f.Description, EntityHelpers.ImageUrl(images, f.ImagePath),
+                f.IsHiddenFromPlayers, f.CrewStatus, f.MemberCount))
+            .ToList();
     }
 
     public async Task<FactionDto> GetAsync(Guid gameId, Guid factionId, string userId)
@@ -169,7 +171,7 @@ public class FactionService(AppDbContext db, ISheetService sheets) : IFactionSer
             await db.SheetInstances.Where(i => i.GameId == gameId && i.OwnerType == "faction" && i.OwnerId == owner).ToListAsync());
         db.GameEntities.Remove(f);
         await db.SaveChangesAsync();
-        if (imagePath != null) EntityHelpers.DeleteImageFile(_contentRootPath, imagePath);
+        if (imagePath != null) await EntityHelpers.DeleteImageQuietlyAsync(images, log, imagePath);
         return new FactionChange(wasVisible);
     }
 
@@ -177,7 +179,7 @@ public class FactionService(AppDbContext db, ISheetService sheets) : IFactionSer
     {
         await EnsureGmAsync(gameId, userId);
         var f = await LoadAsync(gameId, factionId, isGm: true);
-        await EntityHelpers.WriteImageAsync(db, _contentRootPath, f, image, extension);
+        await EntityHelpers.WriteImageAsync(db, images, log, f, image, extension);
         return await GmResultAsync(gameId, factionId, userId, !f.IsHiddenFromPlayers);
     }
 
@@ -187,9 +189,10 @@ public class FactionService(AppDbContext db, ISheetService sheets) : IFactionSer
         var f = await LoadAsync(gameId, factionId, isGm: true);
         if (f.ImagePath != null)
         {
-            EntityHelpers.DeleteImageFile(_contentRootPath, f.ImagePath);
+            var key = f.ImagePath;
             f.ImagePath = null;
             await db.SaveChangesAsync();
+            await EntityHelpers.DeleteImageQuietlyAsync(images, log, key);
         }
         return await GmResultAsync(gameId, factionId, userId, !f.IsHiddenFromPlayers);
     }
@@ -271,7 +274,7 @@ public class FactionService(AppDbContext db, ISheetService sheets) : IFactionSer
             .GroupBy(m => m.PersonId)
             .ToDictionary(g => g.Key, g => (IReadOnlyList<FactionBadgeDto>)g
                 .OrderBy(m => m.Name)
-                .Select(m => new FactionBadgeDto(m.FactionId, m.Name, m.ImagePath != null ? "/" + m.ImagePath : null))
+                .Select(m => new FactionBadgeDto(m.FactionId, m.Name, EntityHelpers.ImageUrl(images, m.ImagePath)))
                 .ToList());
 
         var crewPos = await db.Games.Where(g => g.Id == gameId)
@@ -282,10 +285,10 @@ public class FactionService(AppDbContext db, ISheetService sheets) : IFactionSer
             new("crew", "crew", "Crew", null, IsHidden: false, crewPos.CrewMapX, crewPos.CrewMapY, IsOnMap: false, []),
         };
         nodes.AddRange(factions.Select(f => new FactionGraphNodeDto(
-            f.Id.ToString(), "faction", f.Name, f.ImagePath != null ? "/" + f.ImagePath : null,
+            f.Id.ToString(), "faction", f.Name, EntityHelpers.ImageUrl(images, f.ImagePath),
             IsHidden: isGm && f.IsHiddenFromPlayers, f.MapX, f.MapY, IsOnMap: false, [])));
         nodes.AddRange(mapPeople.Select(p => new FactionGraphNodeDto(
-            p.Id.ToString(), "person", p.Name, p.ImagePath != null ? "/" + p.ImagePath : null,
+            p.Id.ToString(), "person", p.Name, EntityHelpers.ImageUrl(images, p.ImagePath),
             IsHidden: isGm && p.IsHiddenFromPlayers, p.MapX, p.MapY, p.IsOnMap,
             badges.GetValueOrDefault(p.Id) ?? [])));
 

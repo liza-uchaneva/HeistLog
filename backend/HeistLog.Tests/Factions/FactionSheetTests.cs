@@ -225,15 +225,24 @@ public class FactionSheetTests(RecordingHubFactory factory) : IClassFixture<Reco
         (await gm.PostAsJsonAsync($"/api/games/{gameId}/sheets/{sheetId}/notes", new { content = "n", visibility = "Public" }))
             .EnsureSuccessStatusCode();
         var withImage = await (await gm.PostAsync(Url(gameId, $"/{a.Id}/image"), Jpeg())).Content.ReadFromJsonAsync<FactionDto>();
-        var contentRoot = factory.Services.GetRequiredService<IWebHostEnvironment>().ContentRootPath;
-        var imageFile = Path.Combine(contentRoot, withImage!.ImageUrl!.TrimStart('/'));
-        File.Exists(imageFile).Should().BeTrue();
+        var imageKey = withImage!.ImageUrl![(factory.StorageBaseUrl.Length + 1)..];
+        (await ObjectExists(imageKey)).Should().BeTrue();
 
         (await gm.DeleteAsync(Url(gameId, $"/{a.Id}"))).StatusCode.Should().Be(HttpStatusCode.NoContent);
 
         var bDto = await GetAsync(gm, gameId, b.Id);
         bDto.Links.Should().BeEmpty();
         (await gm.GetAsync($"/api/games/{gameId}/sheets/{sheetId}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        File.Exists(imageFile).Should().BeFalse();
+        (await ObjectExists(imageKey)).Should().BeFalse();
+    }
+
+    private async Task<bool> ObjectExists(string key)
+    {
+        try
+        {
+            await factory.S3.GetObjectMetadataAsync(TestWebApplicationFactory.Bucket, key);
+            return true;
+        }
+        catch (Amazon.S3.AmazonS3Exception e) when (e.StatusCode == HttpStatusCode.NotFound) { return false; }
     }
 }
