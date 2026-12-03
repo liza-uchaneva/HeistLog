@@ -29,7 +29,16 @@ builder.Services.AddDataProtection()
     .SetApplicationName("HeistLog");
 builder.Services.AddGameServices(builder.Environment);
 // Pictures live in S3-compatible storage (R2 in production, MinIO locally).
-builder.Services.Configure<HeistLog.Infrastructure.Storage.StorageOptions>(builder.Configuration.GetSection("Storage:S3"));
+// Fail at startup (not on the first request) if any setting is missing, so a misconfigured deploy
+// never passes the health check and replaces a working one.
+builder.Services.AddOptions<HeistLog.Infrastructure.Storage.StorageOptions>()
+    .Bind(builder.Configuration.GetSection("Storage:S3"))
+    .Validate(o => !string.IsNullOrWhiteSpace(o.ServiceUrl), "Storage:S3:ServiceUrl is not set.")
+    .Validate(o => !string.IsNullOrWhiteSpace(o.Bucket), "Storage:S3:Bucket is not set.")
+    .Validate(o => !string.IsNullOrWhiteSpace(o.AccessKey), "Storage:S3:AccessKey is not set.")
+    .Validate(o => !string.IsNullOrWhiteSpace(o.SecretKey), "Storage:S3:SecretKey is not set.")
+    .Validate(o => !string.IsNullOrWhiteSpace(o.PublicBaseUrl), "Storage:S3:PublicBaseUrl is not set.")
+    .ValidateOnStart();
 
 // Cookie — HttpOnly, SameSite=Lax required for OAuth cross-domain redirects
 builder.Services.ConfigureApplicationCookie(options =>
