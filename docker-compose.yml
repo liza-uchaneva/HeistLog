@@ -16,6 +16,25 @@ services:
       interval: 5s
       retries: 5
 
+  # S3-compatible storage for pictures (Cloudflare R2 in production). The bucket is created on
+  # first start and is publicly readable (download only, never listing).
+  # (minio/minio is no longer on Docker Hub; bitnamilegacy/minio is the same server.)
+  minio:
+    image: bitnamilegacy/minio:2025.5.24
+    environment:
+      MINIO_ROOT_USER: heistlog
+      MINIO_ROOT_PASSWORD: heistlog_dev_secret
+      MINIO_DEFAULT_BUCKETS: heistlog-images:download
+    ports:
+      - "9000:9000"   # S3 API (and public picture URLs)
+      - "9001:9001"   # web console
+    volumes:
+      - minio_data:/bitnami/minio/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9000/minio/health/live"]
+      interval: 5s
+      retries: 10
+
   api:
     build:
       context: ./backend
@@ -29,11 +48,17 @@ services:
       OAuth__Google__ClientSecret: ${GOOGLE_CLIENT_SECRET}
       OAuth__Discord__ClientId: ${DISCORD_CLIENT_ID}
       OAuth__Discord__ClientSecret: ${DISCORD_CLIENT_SECRET}
+      Storage__S3__ServiceUrl: "http://minio:9000"
+      Storage__S3__Bucket: heistlog-images
+      Storage__S3__AccessKey: heistlog
+      Storage__S3__SecretKey: heistlog_dev_secret
+      Storage__S3__PublicBaseUrl: "http://localhost:9000/heistlog-images"
+      Storage__S3__Region: us-east-1
     depends_on:
       postgres:
         condition: service_healthy
-    volumes:
-      - uploads_data:/app/uploads
+      minio:
+        condition: service_healthy
 
   frontend:
     build:
@@ -44,4 +69,4 @@ services:
 
 volumes:
   postgres_data:
-  uploads_data:
+  minio_data:

@@ -49,3 +49,27 @@ docker compose up --build
 
 - API: http://localhost:8080 (Swagger at `/swagger`)
 - Run tests: `cd backend && dotnet test` (Docker must be running for Testcontainers)
+
+### Pictures (object storage)
+
+Pictures are stored in S3-compatible object storage: Cloudflare R2 in production, and
+[MinIO](https://min.io) locally (`docker compose` starts it with a public-read bucket `heistlog-images`).
+MinIO's console is at http://localhost:9001 (user `heistlog`, password `heistlog_dev_secret`).
+
+When running the API outside Docker (`dotnet run`), start the dependencies with
+`docker compose up -d postgres minio` and add this to `backend/HeistLog.Api/appsettings.Development.json`:
+
+```json
+"Storage": {
+  "S3": {
+    "ServiceUrl": "http://localhost:9000",
+    "Bucket": "heistlog-images",
+    "AccessKey": "heistlog",
+    "SecretKey": "heistlog_dev_secret",
+    "PublicBaseUrl": "http://localhost:9000/heistlog-images",
+    "Region": "us-east-1"
+  }
+}
+```
+
+In production set the same values as environment variables (`Storage__S3__ServiceUrl`, …) pointing at R2.
