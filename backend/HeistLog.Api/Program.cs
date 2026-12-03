@@ -2,6 +2,7 @@ using HeistLog.Api.Hubs;
 using HeistLog.Infrastructure;
 using HeistLog.Infrastructure.Data;
 using HeistLog.Infrastructure.Identity;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -51,6 +52,16 @@ builder.Services.AddCors(options =>
               .AllowCredentials());
 });
 
+// Behind DigitalOcean's (or any) HTTPS proxy the app receives plain HTTP; trust X-Forwarded-Proto/For
+// so OAuth redirect URIs and secure cookies use https. The proxy's addresses aren't fixed, so the
+// known networks/proxies lists are cleared (the app is only reachable through the proxy).
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
@@ -58,10 +69,12 @@ builder.Services.AddSignalR();
 
 var app = builder.Build();
 
-// Auto-migrate on startup in dev/test so the DB is always up to date locally
-if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
+app.UseForwardedHeaders();
+
+// Apply database migrations on startup, in every environment. Safe because the API runs as a
+// single instance (live updates have no multi-instance backplane either).
+using (var scope = app.Services.CreateScope())
 {
-    using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     await db.Database.MigrateAsync();
 }
@@ -76,6 +89,8 @@ if (app.Environment.IsDevelopment())
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapHub<GameHub>("/hubs/game");
+// Health check for the hosting platform.
+app.MapGet("/healthz", () => Results.Ok("ok")).AllowAnonymous();
 app.MapControllers();
 
 app.Run();
